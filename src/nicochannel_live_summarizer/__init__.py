@@ -10,4 +10,4 @@
 
 DISPLAY_NAME = "NicoChannel Live Summarizer"
 
-__version__ = "1.19.2"
+__version__ = "1.19.3"
