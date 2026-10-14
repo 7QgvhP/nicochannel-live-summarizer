@@ -588,6 +588,6 @@ un.ps1 summarize "archive\対象フォルダ" --force` でやり直してくだ�
 
 ## バージョン
 
-現在のバージョン: **v1.19.3**
+現在のバージョン: **v1.19.4**
 
 変更履歴は [CHANGELOG.md](CHANGELOG.md) を参照してください。
