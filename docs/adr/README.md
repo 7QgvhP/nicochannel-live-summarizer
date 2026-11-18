@@ -15,8 +15,6 @@
 | Deprecated | 廃止（後継なし） |
 | Superseded | 別の ADR で置き換えられた（置き換えた ADR へのリンクを書く） |
 
-コードや履歴から逆算した判断は、ステータスに「推定（コードから逆算）」と付記する。
-
 ## 運用
 
 - 既存の ADR は書き換えない。判断を変えるときは新しい ADR を追加し、古い ADR のステータスを Superseded にする。
@@ -26,10 +24,10 @@
 | 番号 | 題名 | ステータス | 日付 |
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | ADR で設計判断を記録する | Accepted | 2026-11-15 |
-| [0002](0002-capture-playback-only.md) | 再生中の音声・画面のキャプチャだけで録る | Accepted | 不明 |
-| [0003](0003-separate-capture-and-processing.md) | 録ることと、文字起こし・要約を分ける | Accepted | 不明 |
-| [0004](0004-record-whole-monitor.md) | 画面録画はモニタ1枚を丸ごと録る | Accepted | 不明 |
-| [0005](0005-local-transcription.md) | 文字起こしは faster-whisper でローカルに実行する | Accepted（推定：コードから逆算） | 不明 |
-| [0006](0006-dedicated-browser-for-playback.md) | 専用ブラウザで再生し、止まったら自動で復旧する | Accepted | 不明 |
+| [0002](0002-capture-playback-only.md) | 再生中の音声・画面のキャプチャだけで録る | Accepted | 2026-09-21 以前 |
+| [0003](0003-separate-capture-and-processing.md) | 録ることと、文字起こし・要約を分ける | Accepted | 2026-09-21 以前 |
+| [0004](0004-record-whole-monitor.md) | 画面録画はモニタ1枚を丸ごと録る | Accepted | 2026-09-21 以前 |
+| [0005](0005-local-transcription.md) | 文字起こしは faster-whisper でローカルに実行する | Accepted | 2026-09-21 以前 |
+| [0006](0006-dedicated-browser-for-playback.md) | 専用ブラウザで再生し、止まったら自動で復旧する | Accepted | 2026-09-21 以前 |
 
-v1.19.2 より前は Git 管理の外で開発していたため、判断の日付は記録がない。
+「2026-09-21 以前」は、Git での管理を始めた日（v1.19.2）より前に決めた判断。

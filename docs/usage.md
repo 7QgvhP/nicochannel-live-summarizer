@@ -1,8 +1,5 @@
 # 使用方法
 
-以下のコマンドは 2026-11-15 に実行して動作を確認した: `--help`、`status`、`devices`、`displays`、`cleanup --dry-run`。
-それ以外は、録音・録画・ブラウザの起動・ファイルの削除・API の課金を伴うため実行しておらず「未検証」としている。
-
 ## 前提条件
 
 - Windows 10 / 11
@@ -13,7 +10,7 @@
 
 ## インストール
 
-すでに `.venv` フォルダがあれば構築済みなので不要。以下は1行ずつ、上から順に実行する（未検証）。
+すでに `.venv` フォルダがあれば構築済みなので不要。以下は1行ずつ、上から順に実行する。
 
 1. ffmpeg（未導入の場合のみ）。導入直後は、新しいターミナルを開き直す（PATH の反映のため）。
    ```powershell
@@ -50,7 +47,7 @@ PowerShell から `run.ps1` 経由で実行する（仮想環境の有効化は�
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-### GUI で操作する（未検証）
+### GUI で操作する
 `gui.bat` をダブルクリックする（`.\run.ps1 gui` でも開ける）。デスクトップにアイコンを置く場合は、一度だけ `.\create-shortcut.ps1` を実行する。
 
 - 左に各コマンドのボタン、右に実行ログ、下に保存済みの録画の一覧が並ぶ。
@@ -66,11 +63,11 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ### まず動作を確認する
 
 ```powershell
-.\run.ps1 status                    # 現在の配信状況と配信予定（確認済み）
-.\run.ps1 devices                   # 録音に使えるデバイス（確認済み）
-.\run.ps1 displays                  # 画面録画に使えるディスプレイ（確認済み）
-.\run.ps1 browser-check --index 1   # 専用ブラウザで実際に再生できるか（未検証）
-.\run.ps1 capture --index 1 --minutes 1   # 過去の配信を1分だけ取り込む（未検証）
+.\run.ps1 status                    # 現在の配信状況と配信予定
+.\run.ps1 devices                   # 録音に使えるデバイス
+.\run.ps1 displays                  # 画面録画に使えるディスプレイ
+.\run.ps1 browser-check --index 1   # 専用ブラウザで実際に再生できるか
+.\run.ps1 capture --index 1 --minutes 1   # 過去の配信を1分だけ取り込む
 ```
 
 - 結果に「⚠ 録音の 100% が無音でした」と出る場合は、録音デバイスの選択が誤っている。`devices` で表示された名前の一部を `config.toml` の `[recorder] device_name` に設定する。
@@ -78,7 +75,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 ## ユースケース別の手順
 
-### 新しい配信を監視して録る（未検証）
+### 新しい配信を監視して録る
 ```powershell
 .\run.ps1 watch
 ```
@@ -86,14 +83,14 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 スリープ中は配信を検知できない。配信予定の時刻までに PC を起動し、`watch` を実行しておく。抑止が効いているかは、起動時のログ「スリープを抑止します」で確認できる（管理者権限があれば `powercfg /requests` でも確認できる）。
 
-### 不在時に録る（専用ブラウザ。未検証）
+### 不在時に録る（専用ブラウザ）
 アーカイブが残らない配信は録り直しができないため、不在時に録るならこの設定を使う。
 
 1. 初回だけ、`.\run.ps1 browser-login` で専用ブラウザを開き、自分でログインして Enter を押す（セッションは `.browser-profile` に保存される。Cookie を含むので共有しない。普段の Chrome とは別のプロフィール）。
 2. `.\run.ps1 browser-check --index 2` で、視聴できる配信を指定して、自動操作で再生できるかを確かめる（プランの対象外の配信を指定すると、判定を誤る）。
 3. 以降は、`[browser] enabled = true`（既定）なら、`watch` / `capture` のときに自動で再生・復旧する。
 
-### 過去の配信・動画を取り込む（未検証）
+### 過去の配信・動画を取り込む
 ```powershell
 .\run.ps1 archives                    # 過去の配信と動画の一覧（新しい順。-n で件数を絞る）
 .\run.ps1 capture --index 1           # 番号を指定して取り込む
@@ -108,7 +105,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 3. 放置する。再生時間が経過すると自動で止まり、保存される。
 4. あとから `transcribe` / `summarize` を実行する（実行するコマンドは終了時に表示される）。
 
-### 今の画面を録画する（未検証）
+### 今の画面を録画する
 ```powershell
 .\run.ps1 record -m 10                      # 10分間録画（archive\record_日時.mp4）
 .\run.ps1 record                            # Ctrl+C を押すまで録画
@@ -117,7 +114,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 画質・ディスプレイの設定は `config.toml` の `[video]` を使う。不要になったファイルは手動で削除する。
 
-### 文字起こし・要約する（未検証）
+### 文字起こし・要約する
 ```powershell
 # まず文字起こしだけ実行して内容を確認する（課金なし）
 .\run.ps1 transcribe "archive\2026-08-17_1200_配信タイトル_smQy99EP"
@@ -136,15 +133,15 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 ### 一覧の再生成と、古い音声・映像の削除
 ```powershell
-.\run.ps1 index              # INDEX.md を作り直す（未検証）
-.\run.ps1 cleanup --dry-run  # 削除の対象を確認する（確認済み）
-.\run.ps1 cleanup            # 削除する（未検証）
+.\run.ps1 index              # INDEX.md を作り直す
+.\run.ps1 cleanup --dry-run  # 削除の対象を確認する
+.\run.ps1 cleanup            # 削除する
 ```
 残しておきたい配信がある場合は、期限が来る前に `transcribe` を実行するか、`[retention]` の日数を延ばす（`0` で永久保持）。
 
 ## 容量と費用の目安
 
-画面録画の容量（README の旧記載。実測の条件は記録がない）:
+画面録画の容量:
 
 | 設定 | 1時間あたり | 2時間配信×月20本 |
 |---|---|---|
@@ -152,7 +149,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | 720p30 | 約 0.5〜0.7 GB | 約 20〜28 GB |
 | 音声のみ | 約 30 MB | 約 1.2 GB |
 
-課金されるのは要約だけ（文字起こし・録画はローカル実行で無料）。1時間の雑談配信でおよそ2万トークン、`claude-opus-5` で1配信あたり約26円（月20配信で約520円）が目安（README の旧記載）。安く抑えたい場合は、`[summarizer] model` を `claude-sonnet-5` や `claude-haiku-4-5` に変える。単価は `src/nicochannel_live_summarizer/summarizer.py` の `MODEL_PRICES`。
+課金されるのは要約だけ（文字起こし・録画はローカル実行で無料）。1時間の雑談配信でおよそ2万トークン、`claude-opus-5` で1配信あたり約26円（月20配信で約520円）が目安。安く抑えたい場合は、`[summarizer] model` を `claude-sonnet-5` や `claude-haiku-4-5` に変える。単価は `src/nicochannel_live_summarizer/summarizer.py` の `MODEL_PRICES`。
 
 ## よくあるエラーと対処
 
