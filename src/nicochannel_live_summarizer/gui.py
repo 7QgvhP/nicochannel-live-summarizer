@@ -261,12 +261,12 @@ class App(tk.Tk):
         row = ttk.Frame(group)
         row.pack(fill="x")
         ttk.Label(row, text="録画する分数").pack(side="left")
-        self.record_minutes = tk.StringVar(value="10")
+        self.record_minutes = tk.StringVar(value="")
         ttk.Entry(row, width=6, textvariable=self.record_minutes).pack(side="left", padx=4)
         self.record_no_audio = tk.BooleanVar(value=False)
         ttk.Checkbutton(row, text="音声なし", variable=self.record_no_audio).pack(side="left")
         self._button(group, "録画を開始", self._run_record).pack(fill="x", pady=(6, 0))
-        self._hint(group, "分数を空にすると、停止を押すまで録画し続けます。")
+        self._hint(group, "分数は既定で空（無制限）です。空のままなら、停止を押すまで録画し続けます。")
 
         # --- 文字起こし・要約 ---
         box = ttk.LabelFrame(panel, text="文字起こし・要約", padding=6)
