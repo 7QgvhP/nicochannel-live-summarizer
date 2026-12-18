@@ -66,7 +66,6 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 .\run.ps1 status                    # 現在の配信状況と配信予定
 .\run.ps1 devices                   # 録音に使えるデバイス
 .\run.ps1 displays                  # 画面録画に使えるディスプレイ
-.\run.ps1 browser-check --index 1   # 専用ブラウザで実際に再生できるか
 .\run.ps1 capture --index 1 --minutes 1   # 過去の配信を1分だけ取り込む
 ```
 
@@ -79,16 +78,9 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```powershell
 .\run.ps1 watch
 ```
-配信が始まると、自動で録音・録画を始める。専用ブラウザを使わない設定（`[browser] enabled = false`）の場合は、配信をブラウザで開いて再生したままにする。止めるには Ctrl+C。
+配信が始まると、自動で録音・録画を始める。配信をブラウザで開いて再生したままにする。止めるには Ctrl+C。
 
 スリープ中は配信を検知できない。配信予定の時刻までに PC を起動し、`watch` を実行しておく。抑止が効いているかは、起動時のログ「スリープを抑止します」で確認できる（管理者権限があれば `powercfg /requests` でも確認できる）。
-
-### 不在時に録る（専用ブラウザ）
-アーカイブが残らない配信は録り直しができないため、不在時に録るならこの設定を使う。
-
-1. 初回だけ、`.\run.ps1 browser-login` で専用ブラウザを開き、自分でログインして Enter を押す（セッションは `.browser-profile` に保存される。Cookie を含むので共有しない。普段の Chrome とは別のプロフィール）。
-2. `.\run.ps1 browser-check --index 2` で、視聴できる配信を指定して、自動操作で再生できるかを確かめる（プランの対象外の配信を指定すると、判定を誤る）。
-3. 以降は、`[browser] enabled = true`（既定）なら、`watch` / `capture` のときに自動で再生・復旧する。
 
 ### 過去の配信・動画を取り込む
 ```powershell
@@ -99,7 +91,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 .\run.ps1 capture --title "配信タイトル"               # Ctrl+C を押すまで録音
 ```
 
-専用ブラウザを使わない場合の手順:
+手順:
 1. `capture` を実行する。
 2. 表示された配信ページをブラウザで開き、全画面で再生を始める（自動停止の時間が来る前に、速やかに始める）。
 3. 放置する。再生時間が経過すると自動で止まり、保存される。
@@ -167,7 +159,6 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | VRAM が足りないというエラー | `[transcriber] model` を `medium`、`compute_type` を `int8_float16` に下げる |
 | `ffmpeg: 見つかりません` | 導入直後は新しいターミナルを開き直す。見つからない場合も、音声は WAV のまま保存される |
 | 要約だけ失敗した | 文字起こしは保存済み。`summarize` で要約だけ再実行する |
-| 全画面にならない | プレイヤーの読み込み前に全画面ボタンを押すと失敗する。2秒間隔で5回まで再試行し、だめなら Fullscreen API を直接呼ぶ。それでも失敗する場合はログに理由が出る。不要なら `[browser] fullscreen = false` |
 | 要約が途中で終わっている | 出力の上限に達した。`[summarizer] max_tokens`（既定 8000）を増やし、`summarize ... --force` でやり直す |
 | 要約の内容が気に入らない、別のモデルで試したい | `[summarizer] model` を変え、`summarize ... --force` を実行する（文字起こしはやり直されない） |
 | 「すでに別のプロセスが実行中です」 | `watch` か `capture` がすでに動いている。表示された PID を `Stop-Process -Id <PID> -Force` で終了してから起動し直す |

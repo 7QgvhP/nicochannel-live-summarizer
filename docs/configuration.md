@@ -34,11 +34,6 @@
 | `video.quality_cq` | 画質。小さいほど高画質・大容量（26 / 30 / 34 が目安） | 整数 | `30` | いいえ |
 | `video.crop` | 切り出す範囲（`"幅:高さ:X座標:Y座標"`）。空ならモニタ全体 | 文字列 | `""` | いいえ |
 | `video.encoder` | エンコーダ。`auto` は NVENC を試し、失敗したら libx264 | 文字列 | `auto` | いいえ |
-| `browser.enabled` | 専用ブラウザで自動再生・自動復旧するか | 真偽値 | `true` | いいえ |
-| `browser.profile_dir` | ログイン情報（Cookie など）を保存するフォルダ | 文字列 | `.browser-profile` | いいえ |
-| `browser.channel` | 使うブラウザ（`chrome` はインストール済みの Chrome、`chromium` は Playwright 同梱） | 文字列 | `chrome` | いいえ |
-| `browser.fullscreen` | 再生が始まったらプレイヤーを全画面にするか | 真偽値 | `true` | いいえ |
-| `browser.hide_comments` | コメント（重なり表示とコメント欄）を非表示にするか | 真偽値 | `true` | いいえ |
 | `power.prevent_sleep` | 監視・録画の実行中にスリープを抑止するか | 真偽値 | `true` | いいえ |
 | `transcriber.model` | faster-whisper のモデル（VRAM 不足なら `medium` や `large-v3-turbo`） | 文字列 | `large-v3` | いいえ |
 | `transcriber.device` | `cuda` / `cpu`（cuda で失敗したら自動で cpu） | 文字列 | `cuda` | いいえ |
@@ -54,7 +49,7 @@
 | `retention.audio_days` | 音声の保持日数（`0` で永久保持） | 整数 | `30` | いいえ |
 | `retention.video_days` | 映像の保持日数（`0` で永久保持） | 整数 | `7` | いいえ |
 
-「デフォルト値」は、リポジトリの `config.toml` の値。項目を省いた場合にコード（`config.py`）が使う既定値も同じ。ただし `browser.enabled` だけは、コードの既定値が `false`（`config.toml` では `true`）。
+「デフォルト値」は、リポジトリの `config.toml` の値。項目を省いた場合にコード（`config.py`）が使う既定値も同じ。
 
 ## コマンドラインオプション
 
@@ -64,10 +59,7 @@
 |---|---|---|---|---|---|
 | （共通） | `-v`, `--verbose` | 詳細ログを出力する | フラグ | オフ | いいえ |
 | （共通） | `-c`, `--config` | 設定ファイルのパス | パス | `config.toml` | いいえ |
-| `gui` / `watch` / `status` / `devices` / `displays` / `browser-login` / `index` | （なし） | — | — | — | — |
-| `browser-check` | `--index` | `archives` の番号 | 整数 | `1` | いいえ |
-| `browser-check` | `--url` | 確認する URL を直接指定する | 文字列 | なし | いいえ |
-| `browser-check` | `-w`, `--wait` | 読み込みを待つ秒数 | 整数 | `15` | いいえ |
+| `gui` / `watch` / `status` / `devices` / `displays` / `index` | （なし） | — | — | — | — |
 | `archives` | `-n`, `--number` | 表示件数 | 整数 | すべて | いいえ |
 | `capture` | `--index` | `archives` の番号（配信・動画とも） | 整数 | なし | いいえ |
 | `capture` | `-t`, `--title` | タイトル（未指定なら API から取得） | 文字列 | なし | いいえ |

@@ -18,6 +18,3 @@ anthropic>=0.40.0
 # GPU(CUDA 12)で faster-whisper を動かすための実行時ライブラリ
 nvidia-cublas-cu12
 nvidia-cudnn-cu12
-
-# 配信ページの再生監視・自動復旧（ブラウザ制御）
-playwright>=1.40.0

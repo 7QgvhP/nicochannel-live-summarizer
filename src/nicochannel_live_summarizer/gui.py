@@ -303,18 +303,6 @@ class App(tk.Tk):
         # 実行を伴わないので、処理中でも押せるようにしておく
         ttk.Button(box, text="チャンネルをブラウザで開く",
                    command=self._open_channel).pack(fill="x", pady=(6, 0))
-        self._button(box, "専用ブラウザにログイン（初回のみ）",
-                     lambda: self.run(["browser-login"])).pack(fill="x", pady=(4, 0))
-
-        group = ttk.LabelFrame(box, text="再生できるか確認", padding=5)
-        group.pack(fill="x", pady=(6, 0))
-        row = ttk.Frame(group)
-        row.pack(fill="x")
-        ttk.Label(row, text="アーカイブ番号").pack(side="left")
-        self.check_index = tk.StringVar(value="1")
-        ttk.Spinbox(row, from_=1, to=500, width=5,
-                    textvariable=self.check_index).pack(side="left", padx=4)
-        self._button(group, "確認を開始", self._run_browser_check).pack(fill="x", pady=(6, 0))
 
         # --- 整理 ---
         box = ttk.LabelFrame(panel, text="整理", padding=6)
@@ -492,12 +480,6 @@ class App(tk.Tk):
         if self.record_no_audio.get():
             args.append("--no-audio")
         self.run(args)
-
-    def _run_browser_check(self) -> None:
-        index = self._read_index(self.check_index)
-        if index is None:
-            return
-        self.run(["browser-check", "--index", str(index)])
 
     def _run_cleanup(self) -> None:
         if not messagebox.askyesno(

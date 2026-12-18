@@ -62,22 +62,6 @@ class VideoConfig:
 
 
 @dataclass
-class BrowserConfig:
-    """配信ページを再生し続ける専用ブラウザの設定。"""
-
-    enabled: bool = False
-    profile_dir: str = ".browser-profile"
-    channel: str = "chrome"
-    fullscreen: bool = True
-    hide_comments: bool = True
-
-    def resolve_profile_dir(self, base: Path) -> Path:
-        """プロファイルの保存先を絶対パスで返す。"""
-        path = Path(self.profile_dir)
-        return path if path.is_absolute() else (base / path).resolve()
-
-
-@dataclass
 class PowerConfig:
     """スリープ抑止の設定。"""
 
@@ -135,7 +119,6 @@ class Config:
     detector: DetectorConfig
     recorder: RecorderConfig
     video: VideoConfig
-    browser: BrowserConfig
     power: PowerConfig
     transcriber: TranscriberConfig
     summarizer: SummarizerConfig
@@ -194,7 +177,6 @@ def load_config(config_path: Path | None = None) -> Config:
         detector=DetectorConfig(**raw.get("detector", {})),
         recorder=RecorderConfig(**raw.get("recorder", {})),
         video=VideoConfig(**raw.get("video", {})),
-        browser=BrowserConfig(**raw.get("browser", {})),
         power=PowerConfig(**raw.get("power", {})),
         transcriber=TranscriberConfig(**raw.get("transcriber", {})),
         summarizer=SummarizerConfig(

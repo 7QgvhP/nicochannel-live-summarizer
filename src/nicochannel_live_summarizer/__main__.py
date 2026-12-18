@@ -31,8 +31,7 @@ from pathlib import Path
 
 from . import DISPLAY_NAME
 from .archive import JST, ArchiveManager, format_duration
-from .browser import BrowserError, browser_from_config
-from .config import PROJECT_ROOT, Config, load_config
+from .config import Config, load_config
 from .detector import KIND_LIVE, LiveDetector
 from .lock import AlreadyRunningError, RecordingLock
 from .pipeline import Pipeline
@@ -318,122 +317,6 @@ def cmd_capture(config: Config, args: argparse.Namespace) -> int:
     return 0
 
 
-def _start_browser(config: Config):
-    """専用ブラウザを起動する。失敗したらエラーを表示して None を返す。"""
-    browser = browser_from_config(config.browser)
-    try:
-        browser.start()
-    except BrowserError as exc:
-        print(f"エラー: {exc}", file=sys.stderr)
-        return None
-    return browser
-
-
-def cmd_browser_login(config: Config, args: argparse.Namespace) -> int:
-    """専用ブラウザを開き、利用者自身にログインしてもらう。"""
-    profile = config.browser.resolve_profile_dir(PROJECT_ROOT)
-    print("専用ブラウザを起動します。")
-    print(f"  プロファイル: {profile}")
-    print()
-    print("開いたウィンドウでチャンネルにログインしてください。")
-    print("本ツールが ID / パスワードを受け取ることはありません。")
-    print()
-
-    browser = _start_browser(config)
-    if browser is None:
-        return 1
-
-    try:
-        browser.open(config.channel.normalized_url)
-        print("─" * 60)
-        input("ログインが完了したら Enter を押してください… ")
-        print("─" * 60)
-
-        if browser.is_logged_in():
-            print("ログイン済みとして認識しました。")
-        else:
-            print("⚠ ログイン状態を確認できませんでした。")
-            print("  画面上でログインできているか確認し、必要なら再実行してください。")
-
-        print(f"\nログイン情報は次のフォルダに保存されました: {profile}")
-        print("このフォルダにはセッション情報が含まれるため、共有しないでください。")
-        print("\n続けて次のコマンドで再生できるか確認してください:")
-        print("  .\\run.ps1 browser-check --index 1")
-    finally:
-        browser.stop()
-    return 0
-
-
-def cmd_browser_check(config: Config, args: argparse.Namespace) -> int:
-    """専用ブラウザで配信ページを開き、実際に再生できるかを確認する。"""
-    detector = LiveDetector(config.channel.normalized_url, config.channel.site_id)
-    try:
-        if args.url:
-            url = args.url
-            label = url
-        else:
-            archives = detector.get_all_contents(limit=args.index)
-            if args.index > len(archives):
-                print(f"指定された番号が範囲外です（1〜{len(archives)}）。")
-                return 1
-            item = archives[args.index - 1]
-            if not item.duration_sec:
-                print(f"このアーカイブはまだ視聴できません: {item.title}")
-                return 1
-            url = item.page_url
-            label = item.title
-    finally:
-        detector.close()
-
-    print(f"確認対象: {label}")
-    print(f"  {url}")
-    print()
-
-    browser = _start_browser(config)
-    if browser is None:
-        return 1
-
-    try:
-        browser.open(url)
-        print("ページの読み込みを待っています…")
-        browser.page.wait_for_timeout(args.wait * 1000)
-
-        print(f"  ログイン状態   : {'ログイン済み' if browser.is_logged_in() else '未ログインの可能性'}")
-
-        state = browser.playback_state()
-        print(f"  プレイヤー     : {'あり' if state.has_video else 'なし'}")
-        if state.has_video:
-            print(f"  再生位置       : {state.current_time:.1f} 秒")
-            print(f"  一時停止       : {state.paused}")
-            print(f"  読み込み状態   : readyState={state.ready_state}")
-            print(f"  音量           : {state.volume:.2f}（ミュート={state.muted}）")
-        print(f"  判定           : {state.describe()}")
-
-        if not state.is_playing:
-            print("\n自動での再生を試みます…")
-            recovered = browser.recover()
-            print(f"  復旧結果       : {'成功' if recovered else '失敗'}")
-            state = browser.playback_state()
-            print(f"  判定           : {state.describe()}")
-
-        print()
-        if state.is_playing:
-            print("✅ 自動操作でも再生できました。")
-            result = 0
-        else:
-            print("❌ 自動操作では再生できませんでした。次の順に確認してください。")
-            print("   1. その配信を普段のブラウザで視聴できますか")
-            print("      （プラン対象外の配信は自動操作でも再生できません）")
-            print("   2. `.\\run.ps1 browser-login` でログインは済んでいますか")
-            print("   3. 1と2に問題がなければ、サイト側が自動操作を制限している可能性があります")
-            result = 1
-
-        input("\n画面を確認したら Enter を押してください（ブラウザを閉じます）… ")
-    finally:
-        browser.stop()
-    return result
-
-
 def cmd_devices(config: Config, args: argparse.Namespace) -> int:
     """録音に使えるループバックデバイスの一覧を表示する。"""
     from .ffmpeg_tools import ffmpeg_available
@@ -459,7 +342,7 @@ def cmd_record(config: Config, args: argparse.Namespace) -> int:
     """今表示している画面をそのまま録画する。
 
     配信ページかどうかを問わず、ディスプレイに映っているものを記録する。
-    専用ブラウザは起動せず、アーカイブにも登録しない。
+    アーカイブには登録しない。
     """
     # watch / capture と同時に走らせると録音デバイスとGPUを奪い合い、
     # 本命の録画を劣化させるため、他の録画コマンドとは排他にする。
@@ -778,24 +661,6 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("devices", help="録音に使えるデバイスを一覧表示する")
     sub.add_parser("displays", help="画面録画に使えるディスプレイを一覧表示する")
 
-    sub.add_parser(
-        "browser-login", help="専用ブラウザを開いてログインする（初回に1度だけ）"
-    )
-
-    browser_check = sub.add_parser(
-        "browser-check", help="専用ブラウザで再生できるかを確認する"
-    )
-    browser_check.add_argument(
-        "--index",
-        type=int,
-        default=1,
-        help="archives の番号（既定: 1）。視聴できる配信を指定してください",
-    )
-    browser_check.add_argument("--url", help="確認するURLを直接指定する")
-    browser_check.add_argument(
-        "-w", "--wait", type=int, default=15, help="読み込みを待つ秒数（既定: 15）"
-    )
-
     archives = sub.add_parser("archives", help="過去の配信と動画を一覧表示する")
     archives.add_argument(
         "-n", "--number", type=int, help="表示件数（既定: すべて）"
@@ -862,8 +727,6 @@ COMMANDS = {
     "archives": cmd_archives,
     "capture": cmd_capture,
     "record": cmd_record,
-    "browser-login": cmd_browser_login,
-    "browser-check": cmd_browser_check,
     "transcribe": cmd_transcribe,
     "summarize": cmd_summarize,
     "index": cmd_index,

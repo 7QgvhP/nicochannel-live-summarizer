@@ -9,7 +9,6 @@ flowchart LR
     P --> D[detector.py<br/>公開 API のポーリング]
     P --> REC[recorder.py<br/>WASAPI ループバック]
     P --> SR[screen_recorder.py<br/>ffmpeg ddagrab]
-    P --> B[browser.py<br/>専用ブラウザ]
     P --> PW[power.py<br/>スリープの抑止]
     P --> L[lock.py<br/>多重起動の防止]
     P --> A[archive.py<br/>フォルダと INDEX.md]
@@ -30,7 +29,6 @@ flowchart LR
 | `recorder.py` | Windows の WASAPI ループバックで、システム音声を録音する |
 | `screen_recorder.py` | ffmpeg の ddagrab（Desktop Duplication）で、画面を録画する |
 | `ffmpeg_tools.py` | ffmpeg の探索、音声の変換、映像と音声の結合 |
-| `browser.py` | 配信ページを再生し続けるための専用ブラウザ（Playwright） |
 | `power.py` | 実行中のスリープの抑止 |
 | `lock.py` | 録音を伴うコマンドの多重起動の防止 |
 | `target.py` | 文字起こし・要約の処理対象（アーカイブのフォルダ、または手持ちのファイル）を同じように扱う |
@@ -53,7 +51,6 @@ sequenceDiagram
     participant P as pipeline.py
     participant D as detector.py
     participant R as recorder.py / screen_recorder.py
-    participant B as browser.py
     participant A as archive.py
     P->>P: 多重起動のロック、スリープの抑止
     loop 監視
@@ -61,10 +58,9 @@ sequenceDiagram
     end
     D-->>P: 配信開始
     P->>R: 録音・録画を開始（別プロセス）
-    P->>B: 専用ブラウザで再生、全画面、コメント非表示
     loop 録画中
         P->>D: 終了の確認（30 秒ごと、3回続けて確定）
-        P->>B: 3分以上無音なら再生状態を確認し、復旧
+        P->>P: 3分以上無音なら警告
     end
     P->>R: 停止
     R-->>P: 映像と音声を結合し、開始時刻のずれを補正
@@ -83,5 +79,4 @@ sequenceDiagram
 | ffmpeg | 画面録画（ddagrab、NVENC / libx264）、音声の変換、結合 |
 | faster-whisper、nvidia-cublas-cu12、nvidia-cudnn-cu12 | 文字起こし（ローカル・GPU。[ADR 0005](adr/0005-local-transcription.md)） |
 | anthropic | 要約（Claude API） |
-| Playwright | 専用ブラウザの制御（再生の監視・自動復旧） |
 | tkinter（標準） | GUI |

@@ -1,6 +1,6 @@
 # 0006. 専用ブラウザで再生し、止まったら自動で復旧する
 
-- ステータス: Accepted
+- ステータス: Superseded（[ADR 0007](0007-remove-dedicated-browser.md) で置き換え）
 - 日付: 2026-09-21 以前
 
 ## 背景（Context）

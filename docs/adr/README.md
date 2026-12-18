@@ -28,6 +28,7 @@
 | [0003](0003-separate-capture-and-processing.md) | 録ることと、文字起こし・要約を分ける | Accepted | 2026-09-21 以前 |
 | [0004](0004-record-whole-monitor.md) | 画面録画はモニタ1枚を丸ごと録る | Accepted | 2026-09-21 以前 |
 | [0005](0005-local-transcription.md) | 文字起こしは faster-whisper でローカルに実行する | Accepted | 2026-09-21 以前 |
-| [0006](0006-dedicated-browser-for-playback.md) | 専用ブラウザで再生し、止まったら自動で復旧する | Accepted | 2026-09-21 以前 |
+| [0006](0006-dedicated-browser-for-playback.md) | 専用ブラウザで再生し、止まったら自動で復旧する | Superseded（0007） | 2026-09-21 以前 |
+| [0007](0007-remove-dedicated-browser.md) | 専用ブラウザでの再生・復旧をやめる | Accepted | 2026-12-18 |
 
 「2026-09-21 以前」は、Git での管理を始めた日（v1.19.2）より前に決めた判断。
