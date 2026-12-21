@@ -6,7 +6,7 @@
 ニコニコチャンネルプラスで、自分が有料会員登録しているチャンネルの配信を、自動で録音・録画してアーカイブし、あとから文字起こし・要約する個人用ツール。
 
 ## 技術スタックと主要ディレクトリ
-- Python 3.11 以上 / Windows。PyAudioWPatch（WASAPI ループバック録音）、ffmpeg（画面録画・音声変換）、faster-whisper（文字起こし）、anthropic（要約）、tkinter（GUI）。
+- Python 3.11 以上 / Windows。PyAudioWPatch（WASAPI ループバック録音）、ffmpeg（画面録画・音声変換）、faster-whisper（文字起こし）、anthropic（要約の `api` バックエンド）、Claude Code の `claude -p`（要約の `cli` バックエンド。既定）、tkinter（GUI）。
 - `src/nicochannel_live_summarizer/`: 本体（`__main__.py` CLI、`pipeline.py` 処理の流れ、`detector.py` 配信の検知、`recorder.py` 録音、`screen_recorder.py` 録画、`transcriber.py` 文字起こし、`summarizer.py` 要約、`archive.py` アーカイブ、`gui.py` GUI など）
 - `run.ps1`（コマンドの入口）、`gui.bat`・`gui_launcher.py`（GUI の起動）、`create-shortcut.ps1`（デスクトップのショートカット）
 - `config.toml`: 設定。`.env`: API キー（雛形は `.env.example`）

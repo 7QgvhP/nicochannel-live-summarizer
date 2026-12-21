@@ -42,6 +42,7 @@
 | `transcriber.beam_size` | ビームサーチの幅 | 整数 | `5` | いいえ |
 | `transcriber.vad_filter` | 無音区間を除去してから認識するか | 真偽値 | `true` | いいえ |
 | `summarizer.enabled` | `false` で要約をスキップし、文字起こしのみ保存する | 真偽値 | `true` | いいえ |
+| `summarizer.backend` | 要約の実行方法。`api`（Claude API を呼ぶ。APIキーが必要）か `cli`（Claude Code を呼ぶ。APIキー不要） | 文字列 | `cli` | いいえ |
 | `summarizer.model` | 要約に使うモデル | 文字列 | `claude-opus-5` | いいえ |
 | `summarizer.max_tokens` | 要約の最大出力トークン数 | 整数 | `8000` | いいえ |
 | `summarizer.effort` | 思考の深さ（`low` / `medium` / `high` / `xhigh` / `max`） | 文字列 | `high` | いいえ |
@@ -49,7 +50,19 @@
 | `retention.audio_days` | 音声の保持日数（`0` で永久保持） | 整数 | `30` | いいえ |
 | `retention.video_days` | 映像の保持日数（`0` で永久保持） | 整数 | `7` | いいえ |
 
-「デフォルト値」は、リポジトリの `config.toml` の値。項目を省いた場合にコード（`config.py`）が使う既定値も同じ。
+「デフォルト値」は、リポジトリの `config.toml` の値。項目を省いた場合にコード（`config.py`）が使う既定値も同じ。ただし `summarizer.backend` だけは、`config.toml` が `cli`、コードの既定値が `api`。
+
+### `summarizer.backend` の選び方
+
+| | `api` | `cli` |
+|---|---|---|
+| 認証 | `.env` の `ANTHROPIC_API_KEY` | Claude Code のログイン |
+| 費用 | API の従量課金 | Claude Code の利用枠を消費（API の課金なし） |
+| 1回あたりの上乗せ | なし | **約5万トークン**（Claude Code 自身のシステムプロンプト） |
+| `max_tokens` / `effort` | 効く | **無視される**（CLI に渡せないため） |
+| 向いている場面 | 本数が多いとき | 手持ちの Claude Code の枠で済ませたいとき |
+
+`cli` を使うには、`claude` コマンドが PATH 上にあり、ログイン済みである必要がある。`summary.md` に出る金額は、`cli` の場合「API で同じ処理をしたらいくらか」の換算額であり、実際に請求される額ではない。
 
 ## コマンドラインオプション
 

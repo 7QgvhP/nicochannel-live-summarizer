@@ -6,7 +6,9 @@
 - Python 3.11 以上
 - ffmpeg（音声の圧縮・画面録画に使う。なくても音声を WAV のまま保存する形で動く）
 - NVIDIA GPU（推奨。ないと自動で CPU で動くが、文字起こしが数倍〜十数倍遅くなる）
-- 要約を使う場合は、Anthropic の API キー
+- 要約を使う場合は、次のどちらか
+  - Claude Code（既定。`[summarizer] backend = "cli"`。ログイン済みの `claude` コマンド）
+  - Anthropic の API キー（`[summarizer] backend = "api"` にする場合）
 
 ## インストール
 
@@ -24,7 +26,8 @@
    ```powershell
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-4. 要約を使う場合は、`.env` を作って API キーを記入する（キーは https://console.anthropic.com/settings/keys で取得）。
+4. 要約を使う場合。既定では Claude Code を使うので、ログイン済みであれば設定は要らない。
+   Claude API を使うなら、`config.toml` の `[summarizer] backend` を `"api"` にして、`.env` を作って API キーを記入する（キーは https://console.anthropic.com/settings/keys で取得）。
    ```powershell
    Copy-Item .env.example .env
    notepad .env
@@ -141,7 +144,11 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | 720p30 | 約 0.5〜0.7 GB | 約 20〜28 GB |
 | 音声のみ | 約 30 MB | 約 1.2 GB |
 
-課金されるのは要約だけ（文字起こし・録画はローカル実行で無料）。1時間の雑談配信でおよそ2万トークン、`claude-opus-5` で1配信あたり約26円（月20配信で約520円）が目安。安く抑えたい場合は、`[summarizer] model` を `claude-sonnet-5` や `claude-haiku-4-5` に変える。単価は `src/nicochannel_live_summarizer/summarizer.py` の `MODEL_PRICES`。
+費用がかかるのは要約だけ（文字起こし・録画はローカル実行で無料）。
+
+既定の `[summarizer] backend = "cli"` では、Claude Code の利用枠を使うので、API の課金は発生しない。ただし `claude -p` は Claude Code 自身のシステムプロンプトも毎回送るため、1回あたり約5万トークンの上乗せがある。本数が多いと利用枠を早く使い切る。
+
+`backend = "api"` にした場合は、使った分だけ課金される。1時間の雑談配信でおよそ2万トークン、`claude-opus-5` で1配信あたり約26円（月20配信で約520円）が目安。安く抑えたい場合は、`[summarizer] model` を `claude-sonnet-5` や `claude-haiku-4-5` に変える。単価は `src/nicochannel_live_summarizer/summarizer.py` の `MODEL_PRICES`。
 
 ## よくあるエラーと対処
 
@@ -159,6 +166,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | VRAM が足りないというエラー | `[transcriber] model` を `medium`、`compute_type` を `int8_float16` に下げる |
 | `ffmpeg: 見つかりません` | 導入直後は新しいターミナルを開き直す。見つからない場合も、音声は WAV のまま保存される |
 | 要約だけ失敗した | 文字起こしは保存済み。`summarize` で要約だけ再実行する |
+| `Claude Code (claude) が見つかりません` | `backend = "cli"` だが `claude` が PATH にない。Claude Code を入れるか、`backend` を `"api"` に戻す |
 | 要約が途中で終わっている | 出力の上限に達した。`[summarizer] max_tokens`（既定 8000）を増やし、`summarize ... --force` でやり直す |
 | 要約の内容が気に入らない、別のモデルで試したい | `[summarizer] model` を変え、`summarize ... --force` を実行する（文字起こしはやり直されない） |
 | 「すでに別のプロセスが実行中です」 | `watch` か `capture` がすでに動いている。表示された PID を `Stop-Process -Id <PID> -Force` で終了してから起動し直す |

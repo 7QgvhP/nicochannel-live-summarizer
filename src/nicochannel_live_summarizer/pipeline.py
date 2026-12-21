@@ -17,7 +17,12 @@ from .ffmpeg_tools import convert_to_opus, mux_audio_video, probe_duration
 from .power import KeepAwake
 from .recorder import SystemAudioRecorder
 from .screen_recorder import ScreenRecorder, ScreenRecorderError
-from .summarizer import Summarizer, SummarizerError, write_summary_file
+from .summarizer import (
+    BaseSummarizer,
+    SummarizerError,
+    create_summarizer,
+    write_summary_file,
+)
 from .transcriber import (
     Transcriber,
     build_timestamped_text,
@@ -95,7 +100,7 @@ class Pipeline:
         self.archive = ArchiveManager(config.archive.root)
         # モデルの読み込みは重いので、実際に必要になるまで遅延させる
         self._transcriber: Transcriber | None = None
-        self._summarizer: Summarizer | None = None
+        self._summarizer: BaseSummarizer | None = None
         self._stop_requested = False
 
     # --- 遅延初期化 ---------------------------------------------------------
@@ -115,17 +120,12 @@ class Pipeline:
         return self._transcriber
 
     @property
-    def summarizer(self) -> Summarizer | None:
+    def summarizer(self) -> BaseSummarizer | None:
         cfg = self.config.summarizer
         if not cfg.available:
             return None
         if self._summarizer is None:
-            self._summarizer = Summarizer(
-                api_key=cfg.api_key,
-                model=cfg.model,
-                max_tokens=cfg.max_tokens,
-                effort=cfg.effort,
-            )
+            self._summarizer = create_summarizer(cfg)
         return self._summarizer
 
     # --- スリープ抑止 -------------------------------------------------------
@@ -741,10 +741,16 @@ class Pipeline:
             input_tokens=summary.input_tokens,
             output_tokens=summary.output_tokens,
         )
+        # CLI バックエンドでは API の課金は発生しないため、表記を分ける
+        cost_text = (
+            f"API換算 ${summary.estimated_cost_usd:.3f}"
+            if summary.reported_cost_usd is not None
+            else f"概算 ${summary.estimated_cost_usd:.3f}"
+        )
         logger.info(
-            "要約が%sしました（概算 $%.3f）→ %s",
+            "要約が%sしました（%s）→ %s",
             "完了" if not summary.truncated else "途中で終了",
-            summary.estimated_cost_usd,
+            cost_text,
             item.summary_path.name,
         )
 

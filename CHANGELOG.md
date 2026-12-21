@@ -6,6 +6,14 @@
 > v1.19.1 以前の項目は、開発中に README へ記録していた履歴を移設したものであり、
 > 対応するコミットやタグは存在しない。
 
+## [1.22.0] - 2026-12-22
+
+- 要約の実行方法を選べるようにした。`[summarizer] backend` に `"api"`（従来どおり Claude API を呼ぶ）か `"cli"`（Claude Code を `claude -p` で呼ぶ）を指定する（[ADR 0008](docs/adr/0008-summarize-via-claude-code.md)）
+- `"cli"` では API キーが不要で、認証と利用枠は Claude Code のものを使う。API の従量課金は発生しない。`config.toml` の既定値は `"cli"`
+- `summarizer.py` を、共通部分の `BaseSummarizer` と、`ApiSummarizer` / `CliSummarizer` に分けた。切り替えは `create_summarizer()` が行う。プロンプトと出力の構成は両方で共通
+- `"cli"` の制約: `claude -p` は Claude Code 自身のシステムプロンプトも毎回送るため、1回あたり約5万トークンの上乗せがある（実測）。また `max_tokens` と `effort` は CLI に渡せないため無視される
+- `"cli"` が返す金額は「API で同じ処理をした場合の換算額」で、実際に請求される額ではない。誤解を避けるため、`summary.md` とログでは「API換算」と明示する
+
 ## [1.21.0] - 2026-12-18
 
 - 専用ブラウザ（Playwright）で配信ページを開いて自動で再生し、止まったら復旧する機能を削除した。使用頻度が低いため（[ADR 0007](docs/adr/0007-remove-dedicated-browser.md)）

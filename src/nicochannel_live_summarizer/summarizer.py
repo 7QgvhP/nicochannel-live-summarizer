@@ -1,11 +1,20 @@
-"""summarizer: 文字起こしを Claude API で日本語要約する。
+"""summarizer: 文字起こしを Claude で日本語要約する。
 
-APIキーが未設定の場合は呼び出し側でスキップされ、文字起こしのみが保存される。
+要約の実行方法（バックエンド）は2つある。設定の [summarizer] backend で選ぶ。
+
+  - "api": Claude API を直接呼ぶ。APIキーが必要で、使った分だけ課金される。
+  - "cli": Claude Code (`claude -p`) を呼ぶ。APIキーは不要で、認証と利用枠は
+           Claude Code のものを使う。
+
+どちらも使えない状態のときは呼び出し側でスキップされ、文字起こしのみが保存される。
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -74,6 +83,14 @@ MODEL_PRICES = {
 # 表にないモデルを指定されたときに使う単価（最上位モデル相当で高めに見積もる）
 DEFAULT_PRICE = (10.0, 50.0)
 
+# バックエンドの名前
+BACKEND_API = "api"
+BACKEND_CLI = "cli"
+
+# Claude Code を呼ぶときの待ち時間の上限（秒）。
+# 長時間の配信では出力も長くなるため、余裕をもたせる。
+CLI_TIMEOUT_SEC = 1800
+
 
 class SummarizerError(RuntimeError):
     """要約に関する回復不能なエラー。"""
@@ -89,14 +106,19 @@ class SummaryResult:
     output_tokens: int
     # max_tokens に達して途中で打ち切られたか
     truncated: bool = False
+    # 実行側が実測のコストを返した場合の値（USD）。CLI バックエンドで入る。
+    reported_cost_usd: float | None = None
 
     @property
     def estimated_cost_usd(self) -> float:
-        """概算コスト（USD）。実際に応答したモデルの公開単価で計算する。
+        """概算コスト（USD）。
 
-        表にないモデルでは高めの単価を使う。実際より安く見せて
-        想定外の請求につながるより、多めに見積もる方が安全なため。
+        実行側が実測値を返していればそれを使う。無い場合は、応答した
+        モデルの公開単価から計算する。表にないモデルでは高めの単価を使う。
+        実際より安く見せて想定外の請求につながるより、多めに見積もる方が安全なため。
         """
+        if self.reported_cost_usd is not None:
+            return self.reported_cost_usd
         input_price, output_price = MODEL_PRICES.get(self.model, DEFAULT_PRICE)
         return (
             self.input_tokens / 1_000_000 * input_price
@@ -104,26 +126,22 @@ class SummaryResult:
         )
 
 
-class Summarizer:
-    """Claude API による要約クライアント。"""
+class BaseSummarizer:
+    """要約クライアントの共通部分。
+
+    プロンプトの組み立てと入力の検査はここで行い、実際の生成だけを
+    バックエンドごとの _generate() に任せる。
+    """
 
     def __init__(
         self,
-        api_key: str,
         model: str = "claude-opus-5",
         max_tokens: int = 8000,
         effort: str = "high",
     ) -> None:
-        if not api_key:
-            raise SummarizerError("ANTHROPIC_API_KEY が設定されていません。")
         self.model = model
         self.max_tokens = max_tokens
         self.effort = effort
-
-        import anthropic
-
-        self._anthropic = anthropic
-        self._client = anthropic.Anthropic(api_key=api_key)
 
     def summarize(
         self, title: str, date: str, duration: str, transcript: str
@@ -135,7 +153,41 @@ class Summarizer:
         user_prompt = USER_PROMPT_TEMPLATE.format(
             title=title, date=date, duration=duration, transcript=transcript
         )
+        return self._generate(user_prompt)
 
+    def _generate(self, user_prompt: str) -> SummaryResult:
+        """バックエンドごとの生成処理。継承先で実装する。"""
+        raise NotImplementedError
+
+    def _warn_if_truncated(self, truncated: bool) -> None:
+        """出力上限で打ち切られた場合に警告する。"""
+        if truncated:
+            logger.warning(
+                "要約が出力上限に達したため途中で終了しました。"
+                "`summarize --force` でやり直せます。"
+            )
+
+
+class ApiSummarizer(BaseSummarizer):
+    """Claude API を直接呼ぶ要約クライアント。"""
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "claude-opus-5",
+        max_tokens: int = 8000,
+        effort: str = "high",
+    ) -> None:
+        super().__init__(model=model, max_tokens=max_tokens, effort=effort)
+        if not api_key:
+            raise SummarizerError("ANTHROPIC_API_KEY が設定されていません。")
+
+        import anthropic
+
+        self._anthropic = anthropic
+        self._client = anthropic.Anthropic(api_key=api_key)
+
+    def _generate(self, user_prompt: str) -> SummaryResult:
         message = self._create_message(user_prompt)
         stop_reason = getattr(message, "stop_reason", None)
 
@@ -215,17 +267,153 @@ class Summarizer:
             raise SummarizerError(f"Claude API に接続できませんでした: {exc}") from exc
 
 
+class CliSummarizer(BaseSummarizer):
+    """Claude Code (`claude -p`) を呼ぶ要約クライアント。
+
+    APIキーを持たず、認証と利用枠は Claude Code のものを使う。
+    そのため API の従量課金は発生しないが、Claude Code の利用枠を消費する。
+
+    注意: `claude -p` は Claude Code 自身のシステムプロンプトも毎回送るため、
+    1回あたり数万トークンの固定的な上乗せがある。本数が多いと利用枠を
+    早く使い切るので、大量に処理する場合は API バックエンドの方が向く。
+    """
+
+    def __init__(
+        self,
+        model: str = "claude-opus-5",
+        max_tokens: int = 8000,
+        effort: str = "high",
+        timeout_sec: float = CLI_TIMEOUT_SEC,
+    ) -> None:
+        super().__init__(model=model, max_tokens=max_tokens, effort=effort)
+        self.timeout_sec = timeout_sec
+
+        executable = shutil.which("claude")
+        if executable is None:
+            raise SummarizerError(
+                "Claude Code (claude) が見つかりません。\n"
+                "    インストールするか、config.toml の [summarizer] backend を "
+                '"api" に戻してください。'
+            )
+        self._executable = executable
+
+    def _generate(self, user_prompt: str) -> SummaryResult:
+        command = [
+            self._executable,
+            "--print",
+            "--output-format", "json",
+            "--model", self.model,
+            # 要約にツールは不要。勝手にファイルを読み書きさせない。
+            "--allowed-tools", "",
+            "--append-system-prompt", SYSTEM_PROMPT,
+        ]
+        logger.debug("Claude Code を呼び出します: %s", " ".join(command[:7]))
+
+        try:
+            completed = subprocess.run(
+                command,
+                input=user_prompt.encode("utf-8"),
+                capture_output=True,
+                timeout=self.timeout_sec,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise SummarizerError(
+                f"Claude Code が {self.timeout_sec:.0f} 秒以内に応答しませんでした。"
+            ) from exc
+        except OSError as exc:
+            raise SummarizerError(f"Claude Code を実行できませんでした: {exc}") from exc
+
+        if completed.returncode != 0:
+            detail = completed.stderr.decode("utf-8", errors="replace").strip()[-400:]
+            raise SummarizerError(
+                f"Claude Code がエラーを返しました（終了コード {completed.returncode}）"
+                + (f": {detail}" if detail else "")
+            )
+
+        return self._parse_output(completed.stdout.decode("utf-8", errors="replace"))
+
+    def _parse_output(self, stdout: str) -> SummaryResult:
+        """`--output-format json` の応答を SummaryResult に変換する。"""
+        try:
+            payload = json.loads(stdout)
+        except json.JSONDecodeError as exc:
+            raise SummarizerError(
+                f"Claude Code の応答を解釈できませんでした: {stdout[:200]}"
+            ) from exc
+
+        if payload.get("is_error"):
+            raise SummarizerError(
+                "Claude Code が要約に失敗しました"
+                + (f"（{payload.get('subtype')}）" if payload.get("subtype") else "")
+            )
+
+        text = str(payload.get("result") or "").strip()
+        if not text:
+            raise SummarizerError("要約が空でした。")
+
+        truncated = payload.get("stop_reason") == "max_tokens"
+        self._warn_if_truncated(truncated)
+
+        usage = payload.get("usage") or {}
+        # Claude Code は自身のシステムプロンプトをキャッシュとして送る。
+        # input_tokens だけだとその分が抜け落ち、実際より極端に小さく見えるため、
+        # キャッシュ分も足して「送った量」として扱う。
+        input_tokens = sum(
+            int(usage.get(key) or 0)
+            for key in (
+                "input_tokens",
+                "cache_creation_input_tokens",
+                "cache_read_input_tokens",
+            )
+        )
+        cost = payload.get("total_cost_usd")
+        return SummaryResult(
+            text=text,
+            model=self.model,
+            input_tokens=input_tokens,
+            output_tokens=int(usage.get("output_tokens") or 0),
+            truncated=truncated,
+            reported_cost_usd=float(cost) if cost is not None else None,
+        )
+
+
+def create_summarizer(config) -> BaseSummarizer:
+    """設定に応じた要約クライアントを組み立てる。
+
+    config は SummarizerConfig。backend の値でバックエンドを選ぶ。
+    """
+    common = {
+        "model": config.model,
+        "max_tokens": config.max_tokens,
+        "effort": config.effort,
+    }
+    if config.backend == BACKEND_CLI:
+        return CliSummarizer(**common)
+    if config.backend != BACKEND_API:
+        raise SummarizerError(
+            f"[summarizer] backend の値が不正です: {config.backend!r}"
+            f"（{BACKEND_API!r} か {BACKEND_CLI!r} を指定してください）"
+        )
+    return ApiSummarizer(api_key=config.api_key, **common)
+
+
 def write_summary_file(
     result: SummaryResult, path: Path, title: str, date: str
 ) -> None:
     """要約結果を Markdown ファイルとして保存する。"""
+    # CLI バックエンドでは API の課金は発生しない。請求されたと誤解されないよう、
+    # 「API 換算」と明示して、Claude Code の利用量の目安として示す。
+    if result.reported_cost_usd is not None:
+        cost_text = f"API換算 ${result.estimated_cost_usd:.3f} / Claude Code の利用枠を消費"
+    else:
+        cost_text = f"概算 ${result.estimated_cost_usd:.3f}"
     lines = [
         f"# 要約: {title}",
         "",
         f"- 配信日時: {date}",
         f"- 生成モデル: `{result.model}`",
         f"- 消費トークン: 入力 {result.input_tokens:,} / 出力 {result.output_tokens:,}"
-        f"（概算 ${result.estimated_cost_usd:.3f}）",
+        f"（{cost_text}）",
     ]
     if result.truncated:
         lines.append(

@@ -85,6 +85,8 @@ class SummarizerConfig:
     """要約の設定。"""
 
     enabled: bool = True
+    # "api"（Claude API を直接呼ぶ）か "cli"（Claude Code を呼ぶ）
+    backend: str = "api"
     model: str = "claude-opus-5"
     max_tokens: int = 8000
     effort: str = "high"
@@ -92,8 +94,15 @@ class SummarizerConfig:
 
     @property
     def available(self) -> bool:
-        """要約を実行できる状態か（有効かつAPIキーがある）を返す。"""
-        return self.enabled and bool(self.api_key)
+        """要約を実行できる状態かを返す。
+
+        cli バックエンドは Claude Code 側が認証を持つため、APIキーを要求しない。
+        """
+        if not self.enabled:
+            return False
+        if self.backend == "cli":
+            return True
+        return bool(self.api_key)
 
 
 @dataclass
@@ -181,6 +190,7 @@ def load_config(config_path: Path | None = None) -> Config:
         transcriber=TranscriberConfig(**raw.get("transcriber", {})),
         summarizer=SummarizerConfig(
             enabled=summarizer_raw.get("enabled", True),
+            backend=summarizer_raw.get("backend", "api"),
             model=summarizer_raw.get("model", "claude-opus-5"),
             max_tokens=summarizer_raw.get("max_tokens", 8000),
             effort=summarizer_raw.get("effort", "high"),

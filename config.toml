@@ -110,6 +110,20 @@ vad_filter = true
 # false にすると要約をスキップし、文字起こしのみ保存します。
 enabled = true
 
+# 要約の実行方法。
+#
+#   "api" : Claude API を直接呼びます。.env の ANTHROPIC_API_KEY が必要で、
+#           使った分だけ API の従量課金が発生します。
+#   "cli" : Claude Code (`claude -p`) を呼びます。APIキーは不要で、認証と
+#           利用枠は Claude Code のものを使います（API の課金は発生しません）。
+#
+# "cli" の注意点:
+#   - Claude Code 自身のシステムプロンプトも毎回送られるため、1回あたり
+#     数万トークンの上乗せがあります。本数が多いと利用枠を早く使い切ります。
+#   - max_tokens と effort は渡せないため、この2つは無視されます。
+#   - あらかじめ Claude Code にログインしておく必要があります。
+backend = "cli"
+
 # 使用するモデル。
 model = "claude-opus-5"
 

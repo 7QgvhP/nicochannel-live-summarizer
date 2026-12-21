@@ -14,9 +14,9 @@ flowchart LR
     P --> A[archive.py<br/>フォルダと INDEX.md]
     M --> T[target.py<br/>処理対象]
     T --> TR[transcriber.py<br/>faster-whisper]
-    T --> SU[summarizer.py<br/>Claude API]
+    T --> SU[summarizer.py<br/>要約]
     D --> API[(ニコニコチャンネルプラス<br/>公開 API)]
-    SU --> CL[(Claude API)]
+    SU --> CL[(Claude API<br/>または Claude Code)]
 ```
 
 ## ディレクトリ構成と各モジュールの責務
@@ -33,7 +33,7 @@ flowchart LR
 | `lock.py` | 録音を伴うコマンドの多重起動の防止 |
 | `target.py` | 文字起こし・要約の処理対象（アーカイブのフォルダ、または手持ちのファイル）を同じように扱う |
 | `transcriber.py` | faster-whisper による、タイムスタンプ付きの文字起こし（すべてローカル） |
-| `summarizer.py` | 文字起こしを Claude API で要約する。モデルごとの単価（`MODEL_PRICES`）を持つ |
+| `summarizer.py` | 文字起こしを要約する。`ApiSummarizer`（Claude API）と `CliSummarizer`（`claude -p`）を `create_summarizer()` で切り替える。モデルごとの単価（`MODEL_PRICES`）を持つ |
 | `archive.py` | 配信ごとのフォルダの管理と、`INDEX.md` の生成 |
 | `config.py` | `config.toml` と `.env` の読み込み |
 | `gui.py` | ボタン操作の画面（tkinter）。各コマンドを別プロセス（`python -m nicochannel_live_summarizer`）で実行する |
@@ -78,5 +78,5 @@ sequenceDiagram
 | PyAudioWPatch | WASAPI ループバック録音（仮想オーディオデバイスの導入が不要） |
 | ffmpeg | 画面録画（ddagrab、NVENC / libx264）、音声の変換、結合 |
 | faster-whisper、nvidia-cublas-cu12、nvidia-cudnn-cu12 | 文字起こし（ローカル・GPU。[ADR 0005](adr/0005-local-transcription.md)） |
-| anthropic | 要約（Claude API） |
+| anthropic | 要約（`backend = "api"` のとき） |
 | tkinter（標準） | GUI |
