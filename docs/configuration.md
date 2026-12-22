@@ -41,6 +41,11 @@
 | `transcriber.language` | 認識言語（`""` で自動判定） | 文字列 | `ja` | いいえ |
 | `transcriber.beam_size` | ビームサーチの幅 | 整数 | `5` | いいえ |
 | `transcriber.vad_filter` | 無音区間を除去してから認識するか | 真偽値 | `true` | いいえ |
+| `browser.enabled` | `true` で専用ブラウザを使い、配信ページを自動で開いて再生する | 真偽値 | `true` | いいえ |
+| `browser.profile_dir` | ログイン情報（Cookie 等）の保存先 | 文字列 | `.browser-profile` | いいえ |
+| `browser.channel` | 使うブラウザ（`chrome` / `chromium`） | 文字列 | `chrome` | いいえ |
+| `browser.fullscreen` | 再生開始時にプレイヤーを全画面にする | 真偽値 | `true` | いいえ |
+| `browser.hide_comments` | コメントを非表示にする | 真偽値 | `true` | いいえ |
 | `summarizer.enabled` | `false` で要約をスキップし、文字起こしのみ保存する | 真偽値 | `true` | いいえ |
 | `summarizer.backend` | 要約の実行方法。`api`（Claude API を呼ぶ。APIキーが必要）か `cli`（Claude Code を呼ぶ。APIキー不要） | 文字列 | `cli` | いいえ |
 | `summarizer.model` | 要約に使うモデル | 文字列 | `claude-opus-5` | いいえ |
@@ -74,10 +79,10 @@
 | （共通） | `-c`, `--config` | 設定ファイルのパス | パス | `config.toml` | いいえ |
 | `gui` / `watch` / `status` / `devices` / `displays` / `index` | （なし） | — | — | — | — |
 | `archives` | `-n`, `--number` | 表示件数 | 整数 | すべて | いいえ |
-| `capture` | `--index` | `archives` の番号（配信・動画とも） | 整数 | なし | いいえ |
+| `capture` | `--index` | `archives` の番号（配信・動画とも）。複数可、範囲も可（例: `3` / `3 5 7` / `10-14`） | 整数の並び | なし | いいえ |
 | `capture` | `-t`, `--title` | タイトル（未指定なら API から取得） | 文字列 | なし | いいえ |
 | `capture` | `-m`, `--minutes` | 録音する分数（API の尺より優先） | 数値 | なし | いいえ |
-| `capture` | `--no-video` | 画面録画をせず音声のみ | フラグ | オフ | いいえ |
+| `capture` | `--gap` | 連続取り込みで、次の1本を始めるまでの待ち時間（秒） | 数値 | `30` | いいえ |
 | `record` | `-m`, `--minutes` | 録画する分数（未指定なら Ctrl+C まで） | 数値 | なし | いいえ |
 | `record` | `-o`, `--output` | 出力ファイル名 | 文字列 | `record_日時.mp4` | いいえ |
 | `record` | `--no-audio` | 音声を録らず映像だけ記録する | フラグ | オフ | いいえ |

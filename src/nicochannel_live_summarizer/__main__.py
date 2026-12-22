@@ -31,7 +31,8 @@ from pathlib import Path
 
 from . import DISPLAY_NAME
 from .archive import JST, ArchiveManager, format_duration
-from .config import Config, load_config
+from .browser import BrowserError, browser_from_config
+from .config import PROJECT_ROOT, Config, load_config
 from .detector import KIND_LIVE, LiveDetector
 from .lock import AlreadyRunningError, RecordingLock
 from .pipeline import Pipeline
@@ -40,6 +41,10 @@ logger = logging.getLogger("nicochannel_live_summarizer")
 
 # 端末以外（GUI など）へ録画の進捗を出す間隔（秒）。
 PROGRESS_INTERVAL_SEC = 60.0
+
+# 連続取り込みで、次の1本を始めるまでの待ち時間（秒）。
+# ブラウザの切り替えに要する時間を見込み、サイトへの連続アクセスも避ける。
+CAPTURE_GAP_SEC = 30.0
 
 # アーカイブの尺に上乗せする余裕（秒）。
 # 実際の配信はAPIが返す尺より少し長いことがあるため、末尾が切れないようにする。
@@ -213,76 +218,61 @@ def cmd_archives(config: Config, args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_capture(config: Config, args: argparse.Namespace) -> int:
-    """任意のタイミングで録音を開始し、アーカイブに保存する。"""
-    if args.index is not None and args.index < 1:
-        print("--index は 1 以上を指定してください。")
-        return 1
+def _parse_index_args(values: list[str]) -> list[int] | None:
+    """`--index` の指定を番号の一覧にする。
 
-    if args.no_video:
-        config.video.enabled = False
-
-    title = args.title
-    page_url = config.channel.normalized_url
-    content_code = "manual"
-    started_at = None
-    max_seconds: float | None = None
-
-    # 対象のアーカイブが指定されていれば、タイトルと尺をAPIから取得する
-    item = None
-    if args.index:
-        detector = LiveDetector(config.channel.normalized_url, config.channel.site_id)
+    "3" / "3 5 7" / "10-14" を受け付け、範囲は展開する。
+    重複は取り除き、指定された順序を保つ。不正な指定なら None を返す。
+    """
+    numbers: list[int] = []
+    for value in values:
+        text = value.strip()
+        if "-" in text.lstrip("-"):
+            start_text, _, end_text = text.partition("-")
+            try:
+                start, end = int(start_text), int(end_text)
+            except ValueError:
+                print(f"番号の指定が不正です: {value!r}（例: 3 / 3 5 7 / 10-14）")
+                return None
+            if start < 1 or end < start:
+                print(f"範囲の指定が不正です: {value!r}（小さい番号から大きい番号の順）")
+                return None
+            numbers += list(range(start, end + 1))
+            continue
         try:
-            archives = detector.get_all_contents(limit=args.index)
-            if args.index > len(archives):
-                print(f"指定された番号が範囲外です（1〜{len(archives)}）。")
-                return 1
-            item = archives[args.index - 1]
-        finally:
-            detector.close()
+            number = int(text)
+        except ValueError:
+            print(f"番号の指定が不正です: {value!r}（例: 3 / 3 5 7 / 10-14）")
+            return None
+        if number < 1:
+            print("--index は 1 以上を指定してください。")
+            return None
+        numbers.append(number)
 
-        title = title or item.title
-        page_url = item.page_url
-        content_code = item.content_code
-        # 動画には配信の開始時刻が無いため、公開日時まで含めて拾う
-        # （None のままだと保存先フォルダが取り込んだ日付になってしまう）
-        started_at = item.date
+    # 同じものを二度録らないよう、順序を保ったまま重複を除く
+    unique: list[int] = []
+    for number in numbers:
+        if number not in unique:
+            unique.append(number)
+    return unique
 
-        if item.duration_sec:
-            max_seconds = item.duration_sec + CAPTURE_MARGIN_SEC
-        elif args.minutes is None:
-            # 配信終了直後はエンコード処理が終わるまで尺が取得できず、
-            # この状態ではアーカイブをまだ再生できない。
-            print()
-            print(f"これはまだ視聴できません: {item.title}")
-            print(
-                "  配信終了後の変換処理が完了していないため、再生時間を取得できませんでした。"
-            )
-            print("  しばらく経ってから `.\\run.ps1 archives` で尺が表示されるか確認してください。")
-            print("  （時間を自分で指定して録る場合は --minutes を付けてください）")
-            return 1
 
-    if args.minutes is not None:
-        max_seconds = args.minutes * 60
+def cmd_capture(config: Config, args: argparse.Namespace) -> int:
+    """過去の配信・動画を取り込み、アーカイブに保存する。
 
-    if not title:
-        print("タイトルを指定してください（--title、または --index）。")
+    `--index` に複数の番号を渡すと、1本ずつ順に取り込む。
+    """
+    indexes = _parse_index_args(args.index) if args.index else []
+    if args.index and indexes is None:
         return 1
 
-    print()
-    print(f"タイトル : {title}")
-    print(f"ページ   : {page_url}")
-    if item is not None and item.duration_sec:
-        print(f"配信の尺 : {_format_length(item.duration_sec)}")
-    if max_seconds is not None:
-        print(f"録音時間 : {format_duration(max_seconds)}（自動停止）")
-    else:
-        print("録音時間 : 無制限（Ctrl+C で停止）")
-    print(f"画面録画 : {'あり' if config.video.enabled else 'なし'}")
-    print()
-    print("★ 先にこのコマンドを開始し、そのあとブラウザで再生を始めてください。")
-    print("  （再生中の音声・画面をキャプチャするため、再生していないと無音になります）")
-    print()
+    if len(indexes) > 1 and args.title:
+        print("⚠ --title は複数指定時には使えないため無視します。")
+        args.title = None
+
+    targets = _resolve_capture_targets(config, indexes, args)
+    if targets is None:
+        return 1
 
     try:
         lock = _recording_lock(config, "capture")
@@ -291,30 +281,262 @@ def cmd_capture(config: Config, args: argparse.Namespace) -> int:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
 
-    pipeline = Pipeline(config)
     try:
-        entry = pipeline.capture(
-            title=title,
-            page_url=page_url,
-            content_code=content_code,
-            started_at=started_at,
-            max_seconds=max_seconds,
-        )
-    except KeyboardInterrupt:
-        print()
-        logger.info("取り込みを中断しました。")
-        return 130
+        return _run_captures(config, targets, args.gap)
     finally:
-        pipeline.close()
         lock.release()
 
+
+def _resolve_capture_targets(
+    config: Config, indexes: list[int], args: argparse.Namespace
+) -> list[dict] | None:
+    """取り込む対象の一覧を組み立てる。失敗したら None を返す。"""
+    max_seconds = args.minutes * 60 if args.minutes is not None else None
+
+    # 番号の指定が無い場合は、タイトルと時間を自分で決める1本だけ
+    if not indexes:
+        if not args.title:
+            print("タイトルを指定してください（--title、または --index）。")
+            return None
+        return [{
+            "title": args.title,
+            "page_url": config.channel.normalized_url,
+            "content_code": "manual",
+            "started_at": None,
+            "max_seconds": max_seconds,
+            "duration_sec": None,
+        }]
+
+    detector = LiveDetector(config.channel.normalized_url, config.channel.site_id)
+    try:
+        archives = detector.get_all_contents(limit=max(indexes))
+    finally:
+        detector.close()
+
+    if max(indexes) > len(archives):
+        print(f"指定された番号が範囲外です（1〜{len(archives)}）。")
+        return None
+
+    targets: list[dict] = []
+    for number in indexes:
+        item = archives[number - 1]
+        if not item.duration_sec and max_seconds is None:
+            # 配信終了直後は変換処理が終わるまで尺が取れず、まだ再生できない
+            print()
+            print(f"[{number}] はまだ視聴できません: {item.title}")
+            print("  配信終了後の変換処理が完了していないため、再生時間を取得できませんでした。")
+            print("  しばらく経ってから `.\\run.ps1 archives` で尺が表示されるか確認してください。")
+            print("  （時間を自分で指定して録る場合は --minutes を付けてください）")
+            return None
+        targets.append({
+            "number": number,
+            "title": args.title or item.title,
+            "page_url": item.page_url,
+            "content_code": item.content_code,
+            # 動画には配信の開始時刻が無いため、公開日時まで含めて拾う
+            # （None のままだと保存先フォルダが取り込んだ日付になってしまう）
+            "started_at": item.date,
+            "max_seconds": (
+                max_seconds
+                if max_seconds is not None
+                else item.duration_sec + CAPTURE_MARGIN_SEC
+            ),
+            "duration_sec": item.duration_sec,
+        })
+    return targets
+
+
+def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
+    """対象を順に取り込む。1本失敗しても残りを続ける。"""
+    import time
+
+    total = len(targets)
+    if total > 1:
+        estimated = sum(t["max_seconds"] or 0 for t in targets)
+        print()
+        print(f"{total} 本を順に取り込みます（所要の目安: {format_duration(estimated)}）:")
+        for position, target in enumerate(targets, start=1):
+            print(f"  {position}/{total}  [{target.get('number', '-')}] {target['title']}")
+        print()
+        print("※ 取り込みは実時間かかります。1本ずつ順に録るため、合計で上記の時間が必要です。")
+
+    pipeline = Pipeline(config)
+    done, failed = [], []
+    try:
+        for position, target in enumerate(targets, start=1):
+            if position > 1:
+                print()
+                print(f"--- 次の取り込みまで {format_duration(gap_sec)} 待ちます ---")
+                try:
+                    time.sleep(gap_sec)
+                except KeyboardInterrupt:
+                    print()
+                    logger.info("待機中に中断しました。")
+                    break
+
+            print()
+            print(f"===== {position}/{total} =====")
+            print(f"タイトル : {target['title']}")
+            print(f"ページ   : {target['page_url']}")
+            if target["duration_sec"]:
+                print(f"配信の尺 : {_format_length(target['duration_sec'])}")
+            if target["max_seconds"] is not None:
+                print(f"録音時間 : {format_duration(target['max_seconds'])}（自動停止）")
+            else:
+                print("録音時間 : 無制限（Ctrl+C で停止）")
+            print("記録     : 音声のみ")
+            print()
+
+            try:
+                entry = pipeline.capture(
+                    title=target["title"],
+                    page_url=target["page_url"],
+                    content_code=target["content_code"],
+                    started_at=target["started_at"],
+                    max_seconds=target["max_seconds"],
+                )
+            except KeyboardInterrupt:
+                print()
+                logger.info("取り込みを中断しました。")
+                break
+            except Exception as exc:  # noqa: BLE001 - 1本失敗しても残りを続ける
+                failed.append(target["title"])
+                logger.error("取り込みに失敗しました（%s）: %s", target["title"], exc)
+                continue
+
+            done.append(entry)
+            print()
+            print(f"保存先: {entry.directory}")
+    finally:
+        pipeline.close()
+
     print()
-    print(f"保存先: {entry.directory}")
+    if total > 1:
+        print(f"取り込み完了: 成功 {len(done)} 件 / 失敗 {len(failed)} 件 / 予定 {total} 件")
+        for title in failed:
+            print(f"  失敗: {title}")
+    if done:
+        print()
+        print("文字起こしと要約は別のコマンドで実行します:")
+        for entry in done:
+            print(f'  .\\run.ps1 transcribe "{entry.directory}"')
+    return 1 if failed else 0
+
+
+def _start_browser(config: Config):
+    """専用ブラウザを起動する。失敗したらエラーを表示して None を返す。"""
+    browser = browser_from_config(config.browser)
+    try:
+        browser.start()
+    except BrowserError as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return None
+    return browser
+
+
+def cmd_browser_login(config: Config, args: argparse.Namespace) -> int:
+    """専用ブラウザを開き、利用者自身にログインしてもらう。"""
+    profile = config.browser.resolve_profile_dir(PROJECT_ROOT)
+    print("専用ブラウザを起動します。")
+    print(f"  プロファイル: {profile}")
     print()
-    print("文字起こしと要約は別のコマンドで実行します:")
-    print(f'  .\run.ps1 transcribe "{entry.directory}"')
-    print(f'  .\run.ps1 summarize  "{entry.directory}"')
+    print("開いたウィンドウでチャンネルにログインしてください。")
+    print("本ツールが ID / パスワードを受け取ることはありません。")
+    print()
+
+    browser = _start_browser(config)
+    if browser is None:
+        return 1
+
+    try:
+        browser.open(config.channel.normalized_url)
+        print("─" * 60)
+        input("ログインが完了したら Enter を押してください… ")
+        print("─" * 60)
+
+        if browser.is_logged_in():
+            print("ログイン済みとして認識しました。")
+        else:
+            print("⚠ ログイン状態を確認できませんでした。")
+            print("  画面上でログインできているか確認し、必要なら再実行してください。")
+
+        print(f"\nログイン情報は次のフォルダに保存されました: {profile}")
+        print("このフォルダにはセッション情報が含まれるため、共有しないでください。")
+        print("\n続けて次のコマンドで再生できるか確認してください:")
+        print("  .\\run.ps1 browser-check --index 1")
+    finally:
+        browser.stop()
     return 0
+
+
+def cmd_browser_check(config: Config, args: argparse.Namespace) -> int:
+    """専用ブラウザで配信ページを開き、実際に再生できるかを確認する。"""
+    detector = LiveDetector(config.channel.normalized_url, config.channel.site_id)
+    try:
+        if args.url:
+            url = args.url
+            label = url
+        else:
+            archives = detector.get_all_contents(limit=args.index)
+            if args.index > len(archives):
+                print(f"指定された番号が範囲外です（1〜{len(archives)}）。")
+                return 1
+            item = archives[args.index - 1]
+            if not item.duration_sec:
+                print(f"このアーカイブはまだ視聴できません: {item.title}")
+                return 1
+            url = item.page_url
+            label = item.title
+    finally:
+        detector.close()
+
+    print(f"確認対象: {label}")
+    print(f"  {url}")
+    print()
+
+    browser = _start_browser(config)
+    if browser is None:
+        return 1
+
+    try:
+        browser.open(url)
+        print("ページの読み込みを待っています…")
+        browser.page.wait_for_timeout(args.wait * 1000)
+
+        print(f"  ログイン状態   : {'ログイン済み' if browser.is_logged_in() else '未ログインの可能性'}")
+
+        state = browser.playback_state()
+        print(f"  プレイヤー     : {'あり' if state.has_video else 'なし'}")
+        if state.has_video:
+            print(f"  再生位置       : {state.current_time:.1f} 秒")
+            print(f"  一時停止       : {state.paused}")
+            print(f"  読み込み状態   : readyState={state.ready_state}")
+            print(f"  音量           : {state.volume:.2f}（ミュート={state.muted}）")
+        print(f"  判定           : {state.describe()}")
+
+        if not state.is_playing:
+            print("\n自動での再生を試みます…")
+            recovered = browser.recover()
+            print(f"  復旧結果       : {'成功' if recovered else '失敗'}")
+            state = browser.playback_state()
+            print(f"  判定           : {state.describe()}")
+
+        print()
+        if state.is_playing:
+            print("✅ 自動操作でも再生できました。")
+            result = 0
+        else:
+            print("❌ 自動操作では再生できませんでした。次の順に確認してください。")
+            print("   1. その配信を普段のブラウザで視聴できますか")
+            print("      （プラン対象外の配信は自動操作でも再生できません）")
+            print("   2. `.\\run.ps1 browser-login` でログインは済んでいますか")
+            print("   3. 1と2に問題がなければ、サイト側が自動操作を制限している可能性があります")
+            result = 1
+
+        input("\n画面を確認したら Enter を押してください（ブラウザを閉じます）… ")
+    finally:
+        browser.stop()
+    return result
 
 
 def cmd_devices(config: Config, args: argparse.Namespace) -> int:
@@ -661,6 +883,24 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("devices", help="録音に使えるデバイスを一覧表示する")
     sub.add_parser("displays", help="画面録画に使えるディスプレイを一覧表示する")
 
+    sub.add_parser(
+        "browser-login", help="専用ブラウザを開いてログインする（初回に1度だけ）"
+    )
+
+    browser_check = sub.add_parser(
+        "browser-check", help="専用ブラウザで再生できるかを確認する"
+    )
+    browser_check.add_argument(
+        "--index",
+        type=int,
+        default=1,
+        help="archives の番号（既定: 1）。視聴できる配信を指定してください",
+    )
+    browser_check.add_argument("--url", help="確認するURLを直接指定する")
+    browser_check.add_argument(
+        "-w", "--wait", type=int, default=15, help="読み込みを待つ秒数（既定: 15）"
+    )
+
     archives = sub.add_parser("archives", help="過去の配信と動画を一覧表示する")
     archives.add_argument(
         "-n", "--number", type=int, help="表示件数（既定: すべて）"
@@ -669,13 +909,17 @@ def build_parser() -> argparse.ArgumentParser:
     capture = sub.add_parser(
         "capture", help="任意のタイミングで録音を開始し、アーカイブに保存する"
     )
-    capture.add_argument("--index", type=int, help="archives で表示された番号（配信・動画とも）")
+    capture.add_argument(
+        "--index", nargs="+", metavar="N",
+        help="archives で表示された番号。複数可、範囲も可（例: 3 / 3 5 7 / 10-14）",
+    )
     capture.add_argument("-t", "--title", help="タイトル（未指定ならAPIから取得）")
     capture.add_argument(
         "-m", "--minutes", type=float, help="録音する分数（指定するとAPIの尺より優先）"
     )
     capture.add_argument(
-        "--no-video", action="store_true", help="画面録画をせず音声のみ取り込む"
+        "--gap", type=float, default=CAPTURE_GAP_SEC, metavar="SEC",
+        help=f"連続取り込みで、次の1本を始めるまでの待ち時間（秒。既定: {CAPTURE_GAP_SEC:.0f}）",
     )
 
     record = sub.add_parser("record", help="今の画面をそのまま録画する")
@@ -725,6 +969,8 @@ COMMANDS = {
     "devices": cmd_devices,
     "displays": cmd_displays,
     "archives": cmd_archives,
+    "browser-login": cmd_browser_login,
+    "browser-check": cmd_browser_check,
     "capture": cmd_capture,
     "record": cmd_record,
     "transcribe": cmd_transcribe,

@@ -33,6 +33,7 @@ flowchart LR
 | `lock.py` | 録音を伴うコマンドの多重起動の防止 |
 | `target.py` | 文字起こし・要約の処理対象（アーカイブのフォルダ、または手持ちのファイル）を同じように扱う |
 | `transcriber.py` | faster-whisper による、タイムスタンプ付きの文字起こし（すべてローカル） |
+| `browser.py` | 専用ブラウザ（Playwright）で配信ページを開いて再生し、止まったら復旧する |
 | `summarizer.py` | 文字起こしを要約する。`ApiSummarizer`（Claude API）と `CliSummarizer`（`claude -p`）を `create_summarizer()` で切り替える。モデルごとの単価（`MODEL_PRICES`）を持つ |
 | `archive.py` | 配信ごとのフォルダの管理と、`INDEX.md` の生成 |
 | `config.py` | `config.toml` と `.env` の読み込み |
@@ -79,4 +80,5 @@ sequenceDiagram
 | ffmpeg | 画面録画（ddagrab、NVENC / libx264）、音声の変換、結合 |
 | faster-whisper、nvidia-cublas-cu12、nvidia-cudnn-cu12 | 文字起こし（ローカル・GPU。[ADR 0005](adr/0005-local-transcription.md)） |
 | anthropic | 要約（`backend = "api"` のとき） |
+| playwright | 配信ページの自動再生・再生監視（専用ブラウザ） |
 | tkinter（標準） | GUI |

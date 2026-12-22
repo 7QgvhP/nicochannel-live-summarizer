@@ -1,6 +1,6 @@
 # 0007. 専用ブラウザでの再生・復旧をやめる
 
-- ステータス: Accepted
+- ステータス: Superseded（[0009](0009-restore-dedicated-browser-for-batch-capture.md)）
 - 日付: 2026-12-18
 
 ## 背景（Context）

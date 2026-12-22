@@ -6,6 +6,16 @@
 > v1.19.1 以前の項目は、開発中に README へ記録していた履歴を移設したものであり、
 > 対応するコミットやタグは存在しない。
 
+## [1.23.0] - 2026-12-22
+
+- `capture` で複数のアーカイブを連続して取り込めるようにした。`--index` に複数の番号や範囲を渡せる（例: `--index 3 5 7`、`--index 10-14`）。配信ごとに別のフォルダへ保存する
+- 連続取り込みでは、1本終わるごとに `--gap` 秒（既定 30 秒）待ってから次を始める。1本が失敗しても残りを続け、最後に成功・失敗の件数を表示する。Ctrl+C は、そのとき録っている1本を保存して全体を中断する
+- `capture` が記録するのを**音声だけ**にした。映像は `record`（今の画面の録画）でのみ扱う。`--no-video` オプションは不要になったため廃止した
+- `watch`（配信の自動録画）は従来どおり映像も記録する。`[video] enabled` も残している
+- 連続取り込みを無人で回せるよう、専用ブラウザ（Playwright）での自動再生・自動復旧を復活させた（[ADR 0009](docs/adr/0009-restore-dedicated-browser-for-batch-capture.md)。v1.21.0 の [ADR 0007](docs/adr/0007-remove-dedicated-browser.md) を Superseded にした）
+- 復活したもの: `browser.py`、`browser-login`、`browser-check`、`config.toml` の `[browser]`、依存の `playwright`
+- GUI の「アーカイブ番号」を複数指定できる入力欄に変え、「音声のみ」のチェックは廃止した（常に音声のみのため）
+
 ## [1.22.1] - 2026-12-22
 
 - `archives` が 404 で失敗する不具合を修正した。動画一覧の API が `/fc/fanclub_sites/{id}/video_pages` から `/fc/v2/fanclub_sites/{id}/video_pages` に移動していたため（サイト側の変更）

@@ -29,7 +29,8 @@
 | [0004](0004-record-whole-monitor.md) | 画面録画はモニタ1枚を丸ごと録る | Accepted | 2026-09-21 以前 |
 | [0005](0005-local-transcription.md) | 文字起こしは faster-whisper でローカルに実行する | Accepted | 2026-09-21 以前 |
 | [0006](0006-dedicated-browser-for-playback.md) | 専用ブラウザで再生し、止まったら自動で復旧する | Superseded（0007） | 2026-09-21 以前 |
-| [0007](0007-remove-dedicated-browser.md) | 専用ブラウザでの再生・復旧をやめる | Accepted | 2026-12-18 |
+| [0007](0007-remove-dedicated-browser.md) | 専用ブラウザでの再生・復旧をやめる | Superseded（0009） | 2026-12-18 |
 | [0008](0008-summarize-via-claude-code.md) | 要約の実行方法に Claude Code を選べるようにする | Accepted | 2026-12-22 |
+| [0009](0009-restore-dedicated-browser-for-batch-capture.md) | 連続取り込みのために専用ブラウザを復活させる | Accepted | 2026-12-22 |
 
 「2026-09-21 以前」は、Git での管理を始めた日（v1.19.2）より前に決めた判断。

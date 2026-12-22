@@ -89,7 +89,8 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```powershell
 .\run.ps1 archives                    # 過去の配信と動画の一覧（新しい順。-n で件数を絞る）
 .\run.ps1 capture --index 1           # 番号を指定して取り込む
-.\run.ps1 capture --index 1 --no-video   # 音声のみ（容量を抑えたいとき）
+.\run.ps1 capture --index 3 5 7      # 複数をまとめて（1本ずつ順に取り込む）
+.\run.ps1 capture --index 10-14      # 範囲で指定（10〜14 の5本）
 .\run.ps1 capture --title "配信タイトル" --minutes 90   # 90分間録音（タイトルは自分で指定）
 .\run.ps1 capture --title "配信タイトル"               # Ctrl+C を押すまで録音
 ```

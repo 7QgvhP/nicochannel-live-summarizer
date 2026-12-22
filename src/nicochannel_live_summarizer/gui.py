@@ -250,11 +250,9 @@ class App(tk.Tk):
         row.pack(fill="x")
         ttk.Label(row, text="アーカイブ番号").pack(side="left")
         self.capture_index = tk.StringVar(value="1")
-        ttk.Spinbox(row, from_=1, to=500, width=5,
-                    textvariable=self.capture_index).pack(side="left", padx=4)
-        self.capture_no_video = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="音声のみ", variable=self.capture_no_video).pack(side="left")
+        ttk.Entry(row, width=16, textvariable=self.capture_index).pack(side="left", padx=4)
         self._button(group, "取り込みを開始", self._run_capture).pack(fill="x", pady=(6, 0))
+        self._hint(group, "複数可。例: 3 / 3 5 7 / 10-14。音声のみ取り込みます。")
 
         group = ttk.LabelFrame(box, text="今の画面をそのまま録画", padding=5)
         group.pack(fill="x", pady=(6, 0))
@@ -458,13 +456,13 @@ class App(tk.Tk):
             return None
 
     def _run_capture(self) -> None:
-        index = self._read_index(self.capture_index)
-        if index is None:
+        # 「3 5 7」「10-14」のような複数指定をそのまま渡す（検証は CLI 側が行う）
+        values = self.capture_index.get().split()
+        if not values:
+            messagebox.showerror("入力を確認してください",
+                                 "アーカイブ番号を指定してください（例: 3 / 3 5 7 / 10-14）。")
             return
-        args = ["capture", "--index", str(index)]
-        if self.capture_no_video.get():
-            args.append("--no-video")
-        self.run(args)
+        self.run(["capture", "--index", *values])
 
     def _run_record(self) -> None:
         args = ["record"]

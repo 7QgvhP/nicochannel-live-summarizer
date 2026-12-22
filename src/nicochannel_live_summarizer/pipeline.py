@@ -40,6 +40,10 @@ SILENCE_WARNING_SEC = 180.0
 # 警告を繰り返す間隔（秒）。ログが埋まらないように間引く。
 SILENCE_WARNING_INTERVAL_SEC = 300.0
 
+# 自動復旧を試みる間隔（秒）。再読み込み自体が数秒〜十数秒を失うため、
+# 短い間隔で繰り返さないようにする。
+RECOVERY_INTERVAL_SEC = 120.0
+
 
 def _try_unlink(path: Path, description: str) -> bool:
     """中間ファイルを削除する。失敗しても例外にせず警告に留める。
@@ -356,6 +360,8 @@ class Pipeline:
             page_url=page_url,
             tick_sec=tick_sec,
             should_continue=should_continue,
+            # 過去の配信の取り込みは音声だけにする（映像は record でのみ扱う）
+            with_video=False,
         )
 
     def _record_session(
@@ -364,11 +370,15 @@ class Pipeline:
         page_url: str,
         tick_sec: float,
         should_continue: Callable[[SystemAudioRecorder], bool],
+        with_video: bool = True,
     ) -> None:
-        """録音（と録画）を実行し、終了後にファイルを整える。
+        """録音（と、with_video なら録画）を実行し、終了後にファイルを整える。
 
         停止条件だけが配信の自動検知と手動実行で異なるため、
         その判定を should_continue に委ねている。
+
+        with_video は、画面録画を行うかどうか。配信の自動録画（watch）は
+        映像も残すが、過去の配信の取り込み（capture）は音声だけにする。
         """
         cfg = self.config.recorder
         wav_path = entry.audio_path(".wav")
@@ -381,13 +391,15 @@ class Pipeline:
         recorder.start()
         logger.info("録音を開始しました → %s", wav_path.name)
 
-        screen = self._start_screen_recorder(entry)
+        screen = self._start_screen_recorder(entry) if with_video else None
+        browser = self._start_stream_browser(page_url)
 
-        logger.info(
-            "配信ページ: %s （ブラウザで再生してください。再生中の%sをキャプチャします）",
-            page_url,
-            "画面と音声" if screen is not None else "音声",
-        )
+        if browser is None:
+            logger.info(
+                "配信ページ: %s （ブラウザで再生してください。再生中の%sをキャプチャします）",
+                page_url,
+                "画面と音声" if screen is not None else "音声",
+            )
 
         # 画面録画中はディスプレイが消えるとキャプチャに失敗することがあるため、
         # 録画している間だけ画面の電源も維持する。
@@ -404,7 +416,7 @@ class Pipeline:
                     if screen is not None:
                         # 画面録画が途中で落ちていれば警告する（初回のみ）
                         screen.check_alive()
-                    self._handle_silence(recorder, page_url, silence_state)
+                    self._handle_silence(recorder, page_url, browser, silence_state)
                     if not should_continue(recorder):
                         break
         except KeyboardInterrupt:
@@ -412,6 +424,8 @@ class Pipeline:
             self._stop_requested = True
             logger.warning("中断を検知しました。ここまでの録音を保存して処理を続けます。")
         finally:
+            if browser is not None:
+                browser.stop()
             # 映像と音声の終端を揃えるため、先に両方へ停止を伝えてから終了を待つ
             if screen is not None:
                 screen.request_stop()
@@ -450,6 +464,7 @@ class Pipeline:
         self,
         recorder: SystemAudioRecorder,
         page_url: str,
+        browser,
         state: dict,
     ) -> None:
         """音声が届かない状態が続いていたら、警告する。
@@ -462,6 +477,14 @@ class Pipeline:
             return
 
         now = time.monotonic()
+
+        if browser is not None:
+            if now - state["last_recovery"] < RECOVERY_INTERVAL_SEC:
+                return
+            state["last_recovery"] = now
+            self._recover_playback(browser, silent_for, state)
+            return
+
         if now - state["last_warned"] < SILENCE_WARNING_INTERVAL_SEC:
             return
         state["last_warned"] = now
@@ -481,6 +504,77 @@ class Pipeline:
                 format_duration(silent_for),
                 page_url,
             )
+
+    def _recover_playback(self, browser, silent_for: float, state: dict) -> None:
+        """専用ブラウザ上の再生を復旧する。"""
+        logger.warning(
+            "%s のあいだ音声が検出されていません。再生の復旧を試みます。",
+            format_duration(silent_for),
+        )
+        try:
+            playback = browser.playback_state(sample_sec=2.0)
+            logger.info("ページの状態: %s", playback.describe())
+            if playback.is_playing:
+                # ページ上は再生されているのに音が来ない場合、
+                # 音量ゼロや出力先の問題が疑われる。再読み込みでは直らない。
+                logger.warning(
+                    "ページ上は再生中です。音量がゼロになっていないか、"
+                    "録音デバイスの設定が正しいか確認してください。"
+                )
+                return
+
+            if browser.recover():
+                logger.info("再生を再開しました。")
+                state["failures"] = 0
+            else:
+                state["failures"] += 1
+                logger.warning(
+                    "再生を復旧できませんでした（%d回目）。次は %s 後に再試行します。",
+                    state["failures"],
+                    format_duration(RECOVERY_INTERVAL_SEC),
+                )
+        except Exception as exc:  # noqa: BLE001 - 復旧の失敗で録音を止めない
+            state["failures"] += 1
+            logger.warning("復旧処理でエラーが発生しました（録音は継続します）: %s", exc)
+
+    def _start_stream_browser(self, page_url: str):
+        """設定されていれば、専用ブラウザで配信ページを開いて再生を始める。
+
+        起動や再生に失敗しても録音は続ける（手動で再生すれば記録できるため）。
+        """
+        cfg = self.config.browser
+        if not cfg.enabled:
+            return None
+
+        from .browser import BrowserError, browser_from_config
+
+        browser = browser_from_config(cfg)
+        try:
+            browser.start()
+            browser.open(page_url)
+            # プレイヤーの読み込みを待ってから再生を試みる
+            browser.page.wait_for_timeout(8000)
+            if browser.try_play():
+                logger.info("配信ページの再生を開始しました: %s", page_url)
+                browser.enter_fullscreen()
+            else:
+                logger.warning(
+                    "自動での再生を開始できませんでした。"
+                    "開いているブラウザで手動で再生してください: %s",
+                    page_url,
+                )
+            return browser
+        except BrowserError as exc:
+            logger.warning(
+                "専用ブラウザを利用できません。手動で再生してください: %s", exc
+            )
+        except Exception as exc:  # noqa: BLE001 - ブラウザの問題で録音を止めない
+            logger.warning(
+                "専用ブラウザの操作でエラーが発生しました。手動で再生してください: %s",
+                exc,
+            )
+        browser.stop()
+        return None
 
     def _start_screen_recorder(self, entry: ArchiveEntry) -> ScreenRecorder | None:
         """設定されていれば画面録画を開始する。
