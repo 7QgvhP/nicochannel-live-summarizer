@@ -24,6 +24,7 @@ import tkinter as tk
 import traceback
 import webbrowser
 from pathlib import Path
+import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
 from . import DISPLAY_NAME, __version__
@@ -38,6 +39,12 @@ POLL_INTERVAL_MS = 100
 
 # 画面に保持するログの最大行数（長時間の録画でメモリを食い潰さないため）
 MAX_LOG_LINES = 5000
+
+# 機能ごとの枠（一番外側）を目立たせるための枠線。
+# ttk の LabelFrame は Windows のテーマが枠線を描くため、太さや色を指定できない。
+# そのため、この枠だけ素の tk.LabelFrame を使う。
+SECTION_BORDER_COLOR = "#5f6368"
+SECTION_BORDER_WIDTH = 2
 
 
 def _console_python() -> str:
@@ -150,6 +157,13 @@ class App(tk.Tk):
         self.geometry("1180x990")
         self.minsize(980, 700)
 
+        # 枠の見出しは太字にする（既定のフォントを複製して変えるので、
+        # 他のウィジェットの文字には影響しない）
+        self._section_font = tkfont.nametofont("TkDefaultFont").copy()
+        self._section_font.configure(weight="bold")
+        # 素の tk ウィジェットは ttk の背景色を引き継がないため、明示する
+        self._section_bg = ttk.Style().lookup("TFrame", "background") or "SystemButtonFace"
+
         self._build_layout()
         self.refresh_archives()
         self.after(POLL_INTERVAL_MS, self._drain_output)
@@ -238,7 +252,7 @@ class App(tk.Tk):
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
 
         # --- 録画 ---
-        box = ttk.LabelFrame(panel, text="録画", padding=6)
+        box = self._section(panel, "録画")
         box.pack(fill="x", pady=(0, 6))
 
         self._button(box, "配信を監視して自動録画", lambda: self.run(["watch"])).pack(fill="x")
@@ -267,7 +281,7 @@ class App(tk.Tk):
         self._hint(group, "分数は既定で空（無制限）です。空のままなら、停止を押すまで録画し続けます。")
 
         # --- 文字起こし・要約 ---
-        box = ttk.LabelFrame(panel, text="文字起こし・要約", padding=6)
+        box = self._section(panel, "文字起こし・要約")
         box.pack(fill="x", pady=(0, 6))
         grid = ttk.Frame(box)
         grid.pack(fill="x")
@@ -281,7 +295,7 @@ class App(tk.Tk):
         grid.columnconfigure(1, weight=1)
 
         # --- 確認 ---
-        box = ttk.LabelFrame(panel, text="確認", padding=6)
+        box = self._section(panel, "確認")
         box.pack(fill="x", pady=(0, 6))
         grid = ttk.Frame(box)
         grid.pack(fill="x")
@@ -316,7 +330,7 @@ class App(tk.Tk):
         self._hint(group, "確認が終わったら「停止」を押すとブラウザが閉じます。")
 
         # --- 整理 ---
-        box = ttk.LabelFrame(panel, text="整理", padding=6)
+        box = self._section(panel, "整理")
         box.pack(fill="x", pady=(0, 6))
         grid = ttk.Frame(box)
         grid.pack(fill="x")
@@ -334,6 +348,25 @@ class App(tk.Tk):
         button = ttk.Button(parent, text=text, command=command)
         self._action_buttons.append(button)
         return button
+
+    def _section(self, parent, title: str) -> tk.LabelFrame:
+        """機能ごとの枠（一番外側）を作る。
+
+        内側の枠は従来どおり ttk.LabelFrame を使い、見た目を変えない。
+        """
+        return tk.LabelFrame(
+            parent,
+            text=title,
+            font=self._section_font,
+            bg=self._section_bg,
+            padx=6,
+            pady=6,
+            # bd + relief では色を指定できないため、ハイライト枠で描く
+            bd=0,
+            highlightthickness=SECTION_BORDER_WIDTH,
+            highlightbackground=SECTION_BORDER_COLOR,
+            highlightcolor=SECTION_BORDER_COLOR,
+        )
 
     @staticmethod
     def _hint(parent, text: str) -> None:
