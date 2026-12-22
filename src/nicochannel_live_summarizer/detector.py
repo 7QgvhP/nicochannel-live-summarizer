@@ -234,8 +234,15 @@ class LiveDetector:
         videos: list[ContentInfo] = []
         for page in range(1, MAX_ARCHIVE_PAGES + 1):
             data = self._get(
-                f"fc/fanclub_sites/{self.site_id}/video_pages",
-                params={"page": page, "per_page": ARCHIVE_PAGE_SIZE},
+                # 動画一覧は v2 にある（v1 の同じパスは 404 を返す）。
+                # sort はサイト側が送っているものに合わせ、新しい順を保証する。
+                f"fc/v2/fanclub_sites/{self.site_id}/video_pages",
+                params={
+                    "page": page,
+                    "per_page": ARCHIVE_PAGE_SIZE,
+                    "sort": "-display_date",
+                    "vod_type": 0,
+                },
             )
             items = data.get("video_pages", {}).get("list") or []
             videos += [self._to_content(item, kind=KIND_VIDEO) for item in items]

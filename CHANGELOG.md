@@ -6,6 +6,13 @@
 > v1.19.1 以前の項目は、開発中に README へ記録していた履歴を移設したものであり、
 > 対応するコミットやタグは存在しない。
 
+## [1.22.1] - 2026-12-22
+
+- `archives` が 404 で失敗する不具合を修正した。動画一覧の API が `/fc/fanclub_sites/{id}/video_pages` から `/fc/v2/fanclub_sites/{id}/video_pages` に移動していたため（サイト側の変更）
+- あわせて、サイトが送っているのと同じ `sort=-display_date` と `vod_type=0` を渡すようにして、新しい順で返ることを保証した
+- 配信一覧（`live_pages`）は v1 のままで変更していない。v2 は存在しない
+- `capture --index` と `browser` 系の番号も `archives` と同じ並びを使うため、あわせて復旧する
+
 ## [1.22.0] - 2026-12-22
 
 - 要約の実行方法を選べるようにした。`[summarizer] backend` に `"api"`（従来どおり Claude API を呼ぶ）か `"cli"`（Claude Code を `claude -p` で呼ぶ）を指定する（[ADR 0008](docs/adr/0008-summarize-via-claude-code.md)）
