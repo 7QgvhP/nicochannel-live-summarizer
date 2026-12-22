@@ -26,6 +26,7 @@ import argparse
 import logging
 import signal
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -423,6 +424,28 @@ def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
     return 1 if failed else 0
 
 
+def _wait_enter(message: str) -> None:
+    """Enter が押されるまで待つ。
+
+    GUI から実行した場合は標準入力が使えず、input() が即座に
+    EOFError になる。その場合は、停止されるまで待ち続ける。
+    """
+    try:
+        input(message)
+        return
+    except EOFError:
+        # input() は EOFError を投げる前にプロンプトを出しているため、
+        # ここでは改行して続きを書くだけにする。
+        print()
+
+    print("（GUI の「停止」ボタン、または Ctrl+C で終了します）")
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print()
+
+
 def _start_browser(config: Config, fullscreen: bool | None = None):
     """専用ブラウザを起動する。失敗したらエラーを表示して None を返す。
 
@@ -458,7 +481,7 @@ def cmd_browser_login(config: Config, args: argparse.Namespace) -> int:
     try:
         browser.open(config.channel.normalized_url)
         print("─" * 60)
-        input("ログインが完了したら Enter を押してください… ")
+        _wait_enter("ログインが完了したら Enter を押してください… ")
         print("─" * 60)
 
         if browser.is_logged_in():
@@ -540,7 +563,7 @@ def cmd_browser_check(config: Config, args: argparse.Namespace) -> int:
             print("   3. 1と2に問題がなければ、サイト側が自動操作を制限している可能性があります")
             result = 1
 
-        input("\n画面を確認したら Enter を押してください（ブラウザを閉じます）… ")
+        _wait_enter("\n画面を確認したら Enter を押してください（ブラウザを閉じます）… ")
     finally:
         browser.stop()
     return result
