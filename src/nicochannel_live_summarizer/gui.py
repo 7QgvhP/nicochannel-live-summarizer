@@ -349,8 +349,8 @@ class App(tk.Tk):
         self._action_buttons.append(button)
         return button
 
-    def _section(self, parent, title: str) -> tk.LabelFrame:
-        """機能ごとの枠（一番外側）を作る。
+    def _section(self, parent, title: str, pad: int = 5) -> tk.LabelFrame:
+        """一番外側の枠を作る。
 
         内側の枠は従来どおり ttk.LabelFrame を使い、見た目を変えない。
         """
@@ -359,8 +359,8 @@ class App(tk.Tk):
             text=title,
             font=self._section_font,
             bg=self._section_bg,
-            padx=6,
-            pady=6,
+            padx=pad,
+            pady=pad,
             # bd + relief では色を指定できないため、ハイライト枠で描く
             bd=0,
             highlightthickness=SECTION_BORDER_WIDTH,
@@ -375,7 +375,7 @@ class App(tk.Tk):
                   foreground="#555555").pack(fill="x", pady=(2, 0))
 
     def _build_log(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="ログ", padding=4)
+        box = self._section(parent, "ログ", pad=4)
         box.pack(side="left", fill="both", expand=True)
 
         self.log = tk.Text(box, wrap="none", state="disabled", font=("Consolas", 9),
@@ -401,7 +401,7 @@ class App(tk.Tk):
         ttk.Button(bar, text="ログを消去", command=self._clear_log).pack(side="right")
 
     def _build_archive_list(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="保存済みの録画", padding=6)
+        box = self._section(parent, "保存済みの録画")
         box.pack(fill="both", pady=(8, 0))
 
         columns = (
