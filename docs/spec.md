@@ -63,8 +63,9 @@
 ### 専用ブラウザでの自動再生（`watch` / `capture`）
 `[browser] enabled = true`（既定）のとき、配信ページを専用のブラウザ（Playwright、実機の Chrome）で開いて自動で再生する（[ADR 0009](adr/0009-restore-dedicated-browser-for-batch-capture.md)）。
 
-- 初回だけ `browser-login` でログインする。ログインは利用者自身が行い、本ツールは ID / パスワードを扱わない。
-- 再生開始後、プレイヤーを全画面にし、コメントを非表示にする。
+- 使うブラウザは Playwright 同梱の Chromium（`[browser] channel`）。事前に `playwright install chromium` が必要。実機の Chrome では全画面化が拒否されるため既定にしない（[ADR 0010](adr/0010-use-bundled-chromium.md)）。
+- 初回だけ `browser-login` でログインする。ログインは利用者自身が行い、本ツールは ID / パスワードを扱わない。ログインのウィンドウは全画面にしない。
+- 再生開始後、プレイヤーを全画面にし（画面の 100%）、コメントを非表示にする。全画面にする場合、ウィンドウ自体を全画面で開く。
 - 録音中に3分以上音声が届かないときは、再生状態を確認し、クリックや再読み込みで復旧を試みる（2分間隔）。
 - 起動や再生に失敗しても録音は続ける。その場合は自分でブラウザを開いて再生する。
 - `browser-check` で、指定した配信を自動操作で再生できるかを確認できる。

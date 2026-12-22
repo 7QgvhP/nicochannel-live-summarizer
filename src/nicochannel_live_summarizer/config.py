@@ -67,7 +67,7 @@ class BrowserConfig:
 
     enabled: bool = False
     profile_dir: str = ".browser-profile"
-    channel: str = "chrome"
+    channel: str = "chromium"
     fullscreen: bool = True
     hide_comments: bool = True
 

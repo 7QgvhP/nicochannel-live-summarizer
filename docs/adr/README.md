@@ -32,5 +32,6 @@
 | [0007](0007-remove-dedicated-browser.md) | 専用ブラウザでの再生・復旧をやめる | Superseded（0009） | 2026-12-18 |
 | [0008](0008-summarize-via-claude-code.md) | 要約の実行方法に Claude Code を選べるようにする | Accepted | 2026-12-22 |
 | [0009](0009-restore-dedicated-browser-for-batch-capture.md) | 連続取り込みのために専用ブラウザを復活させる | Accepted | 2026-12-22 |
+| [0010](0010-use-bundled-chromium.md) | 専用ブラウザに Playwright 同梱の Chromium を使う | Accepted | 2026-12-23 |
 
 「2026-09-21 以前」は、Git での管理を始めた日（v1.19.2）より前に決めた判断。

@@ -2,7 +2,7 @@
 
 ニコニコチャンネルプラスの配信を、自動で録音・録画してアーカイブし、あとから文字起こし・要約できる個人用ツール。
 
-- バージョン: 1.23.0
+- バージョン: 1.23.1
 
 ## 概要
 
@@ -24,6 +24,7 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
 .\run.ps1 status
 ```
 

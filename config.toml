@@ -89,9 +89,12 @@ enabled = true
 # このフォルダにはセッション情報が入るため、共有しないでください。
 profile_dir = ".browser-profile"
 
-# 使用するブラウザ。"chrome" は実機にインストール済みの Chrome を使います。
-# Playwright 同梱の Chromium を使う場合は "chromium"。
-channel = "chrome"
+# 使用するブラウザ。
+#   "chromium" … Playwright 同梱の Chromium（既定）。
+#   "chrome"   … 実機にインストール済みの Chrome。
+# Chrome 159 では全画面化が拒否される（TypeError: not granted）ため、
+# 既定は同梱の Chromium にしています（docs/adr/0010 を参照）。
+channel = "chromium"
 
 # 再生が始まったらプレイヤーを全画面にするか。
 # 画面録画に余計なもの（サイト のヘッダー等）が写り込まなくなります。

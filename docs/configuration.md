@@ -43,7 +43,7 @@
 | `transcriber.vad_filter` | 無音区間を除去してから認識するか | 真偽値 | `true` | いいえ |
 | `browser.enabled` | `true` で専用ブラウザを使い、配信ページを自動で開いて再生する | 真偽値 | `true` | いいえ |
 | `browser.profile_dir` | ログイン情報（Cookie 等）の保存先 | 文字列 | `.browser-profile` | いいえ |
-| `browser.channel` | 使うブラウザ（`chrome` / `chromium`） | 文字列 | `chrome` | いいえ |
+| `browser.channel` | 使うブラウザ。`chromium` は Playwright 同梱版、`chrome` は実機の Chrome（Chrome では全画面化が失敗する。[ADR 0010](adr/0010-use-bundled-chromium.md)） | 文字列 | `chromium` | いいえ |
 | `browser.fullscreen` | 再生開始時にプレイヤーを全画面にする | 真偽値 | `true` | いいえ |
 | `browser.hide_comments` | コメントを非表示にする | 真偽値 | `true` | いいえ |
 | `summarizer.enabled` | `false` で要約をスキップし、文字起こしのみ保存する | 真偽値 | `true` | いいえ |

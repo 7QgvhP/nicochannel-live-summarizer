@@ -423,9 +423,15 @@ def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
     return 1 if failed else 0
 
 
-def _start_browser(config: Config):
-    """専用ブラウザを起動する。失敗したらエラーを表示して None を返す。"""
+def _start_browser(config: Config, fullscreen: bool | None = None):
+    """専用ブラウザを起動する。失敗したらエラーを表示して None を返す。
+
+    fullscreen を渡すと、設定の値より優先する。ログインのように
+    利用者が自分で操作する場面では、全画面にしないために使う。
+    """
     browser = browser_from_config(config.browser)
+    if fullscreen is not None:
+        browser.fullscreen = fullscreen
     try:
         browser.start()
     except BrowserError as exc:
@@ -444,7 +450,8 @@ def cmd_browser_login(config: Config, args: argparse.Namespace) -> int:
     print("本ツールが ID / パスワードを受け取ることはありません。")
     print()
 
-    browser = _start_browser(config)
+    # 利用者が自分でログインするため、ウィンドウは全画面にしない
+    browser = _start_browser(config, fullscreen=False)
     if browser is None:
         return 1
 

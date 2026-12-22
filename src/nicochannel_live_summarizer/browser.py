@@ -111,6 +111,9 @@ _PLAYBACK_SCRIPT = """
 
 # ボタンを押しても切り替わらないときに、Fullscreen API を直接呼ぶスクリプト。
 # 失敗した場合は理由の文字列を、成功した場合は空文字を返す。
+# channel にこの値を指定すると、Playwright 同梱の Chromium を使う。
+CHANNEL_BUNDLED = "chromium"
+
 _REQUEST_FULLSCREEN_SCRIPT = """
 async () => {
     const el = document.querySelector('#player-container') || document.querySelector('video');
@@ -154,17 +157,39 @@ class LiveBrowser:
         self.profile_dir.mkdir(parents=True, exist_ok=True)
         self._playwright = sync_playwright().start()
         try:
+            launch_kwargs = {
+                "user_data_dir": str(self.profile_dir),
+                "headless": False,  # 画面キャプチャの対象にするため必須
+                # viewport=None は Python では「省略」と区別できず既定の
+                # 1280x720 が適用されてしまうため、no_viewport を使う。
+                # 擬似化されたままだと、全画面にしてもその中だけが拡大され、
+                # 実際の画面解像度で録画できない。
+                "no_viewport": True,
+                # 全画面にするなら、最初からウィンドウ自体を全画面で開く。
+                # 最大化で開くと、プレイヤーを全画面にしてもウィンドウの
+                # 高さ（画面より 135px ほど低い）までしか広がらない。
+                "args": [
+                    "--start-fullscreen" if self.fullscreen else "--start-maximized"
+                ],
+            }
+            # channel を渡さないと Playwright 同梱の Chromium を使う。
+            # インストール済みの Chrome では全画面化が拒否されるため、
+            # 既定（"chromium"）では同梱版を使う（ADR 0010）。
+            if self.channel and self.channel != CHANNEL_BUNDLED:
+                launch_kwargs["channel"] = self.channel
             self._context = self._playwright.chromium.launch_persistent_context(
-                user_data_dir=str(self.profile_dir),
-                channel=self.channel,
-                headless=False,  # 画面キャプチャの対象にするため必須
-                viewport=None,
-                args=["--start-maximized"],
+                **launch_kwargs
             )
         except Exception as exc:  # noqa: BLE001 - 起動失敗の理由をまとめて伝える
             self.stop()
+            hint = ""
+            if self.channel == CHANNEL_BUNDLED:
+                hint = (
+                    "\n    同梱の Chromium が未インストールの可能性があります:"
+                    "\n    .\\.venv\\Scripts\\python.exe -m playwright install chromium"
+                )
             raise BrowserError(
-                f"ブラウザを起動できませんでした（channel={self.channel}）: {exc}"
+                f"ブラウザを起動できませんでした（channel={self.channel}）: {exc}{hint}"
             ) from exc
 
         self._page = self._context.pages[0] if self._context.pages else self._context.new_page()

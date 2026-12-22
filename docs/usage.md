@@ -26,13 +26,17 @@
    ```powershell
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-4. 要約を使う場合。既定では Claude Code を使うので、ログイン済みであれば設定は要らない。
+4. 専用ブラウザ（配信ページの自動再生）に使う Chromium を入れる。
+   ```powershell
+   .\.venv\Scripts\python.exe -m playwright install chromium
+   ```
+5. 要約を使う場合。既定では Claude Code を使うので、ログイン済みであれば設定は要らない。
    Claude API を使うなら、`config.toml` の `[summarizer] backend` を `"api"` にして、`.env` を作って API キーを記入する（キーは https://console.anthropic.com/settings/keys で取得）。
    ```powershell
    Copy-Item .env.example .env
    notepad .env
    ```
-5. `config.toml` の `[channel] url` に、監視するチャンネルの URL を書く。
+6. `config.toml` の `[channel] url` に、監視するチャンネルの URL を書く。
 
 やり直す場合は、`.venv` を削除してから 2 を実行する。`.venv` を消しても、アーカイブ（`archive`）と設定（`config.toml`、`.env`）は残る。
 
@@ -97,8 +101,9 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 手順:
 1. `capture` を実行する。
-2. 表示された配信ページをブラウザで開き、全画面で再生を始める（自動停止の時間が来る前に、速やかに始める）。
-3. 放置する。再生時間が経過すると自動で止まり、保存される。
+2. 専用ブラウザが配信ページを開いて自動で再生する（`[browser] enabled = true` のとき）。
+   自動で再生できなかった場合は、開いているウィンドウで手動で再生する。
+3. 放置する。再生時間が経過すると自動で止まり、保存される。複数指定したときは、次の配信へ自動で進む。
 4. あとから `transcribe` / `summarize` を実行する（実行するコマンドは終了時に表示される）。
 
 ### 今の画面を録画する
