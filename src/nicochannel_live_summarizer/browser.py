@@ -33,6 +33,15 @@ PLAYBACK_SAMPLE_SEC = 3.0
 # ページの読み込みを待つ上限（ミリ秒）
 NAVIGATION_TIMEOUT_MS = 60_000
 
+# 先頭に戻したとみなす再生位置の上限（秒）。
+# サイト側が視聴履歴から再生位置を復元するため、取り込みでは先頭に戻す。
+SEEK_START_TOLERANCE_SEC = 3.0
+
+# 先頭に戻す操作を試す回数と、その間隔（秒）。
+# 再生開始の直後にサイト側が位置を上書きし直すことがあるため、複数回試す。
+SEEK_START_ATTEMPTS = 5
+SEEK_START_INTERVAL_SEC = 1.5
+
 # 全画面ボタンの aria-label（プレイヤーのコントロールバー内）
 FULLSCREEN_LABEL = "フルスクリーン"
 
@@ -107,6 +116,32 @@ _PLAYBACK_SCRIPT = """
     };
 }
 """
+
+
+# 再生位置を先頭に戻す JavaScript。戻す前の位置を before として返す。
+_SEEK_START_SCRIPT = """
+() => {
+    const v = document.querySelector('video');
+    if (!v) return { has_video: false };
+    const before = v.currentTime;
+    try {
+        v.currentTime = 0;
+    } catch (e) {
+        return { has_video: true, before: before, error: String(e) };
+    }
+    return { has_video: true, before: before };
+}
+"""
+
+
+def _format_seconds(seconds: float) -> str:
+    """秒数を 1:23:45 形式に整形する（ログ用）。"""
+    total = int(seconds)
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
 
 
 # ボタンを押しても切り替わらないときに、Fullscreen API を直接呼ぶスクリプト。
@@ -373,6 +408,56 @@ class LiveBrowser:
             volume=float(second.get("volume", 0.0)),
             advancing=advancing,
         )
+
+    def seek_to_start(self) -> bool:
+        """再生位置を先頭に戻す。先頭にできたら True を返す。
+
+        サイトは視聴履歴から再生位置を復元するため、過去の配信を取り込むときに
+        そのまま再生すると途中から始まり、冒頭が欠ける。再生開始の直後に
+        位置が上書きされ直すことがあるので、先頭に戻るまで数回試す。
+
+        生配信では使わない（配信の現在地から離れてしまうため）。
+        """
+        last = None
+        for attempt in range(1, SEEK_START_ATTEMPTS + 1):
+            try:
+                last = self.page.evaluate(_SEEK_START_SCRIPT)
+            except Exception as exc:  # noqa: BLE001 - 次の試行に回す
+                logger.debug("再生位置の変更に失敗しました: %s", exc)
+                time.sleep(SEEK_START_INTERVAL_SEC)
+                continue
+
+            if not last.get("has_video"):
+                time.sleep(SEEK_START_INTERVAL_SEC)
+                continue
+
+            time.sleep(SEEK_START_INTERVAL_SEC)
+            now = self.page.evaluate(_PLAYBACK_SCRIPT)
+            current = float(now.get("current_time", 0.0))
+            # 戻した直後から再生が進むため、経過したぶんは許容する
+            allowed = SEEK_START_TOLERANCE_SEC + SEEK_START_INTERVAL_SEC
+            if current <= allowed:
+                before = float(last.get("before", 0.0))
+                if before > SEEK_START_TOLERANCE_SEC:
+                    logger.info(
+                        "再生位置が途中（%s）だったため、先頭に戻しました。",
+                        _format_seconds(before),
+                    )
+                else:
+                    logger.debug("再生位置はすでに先頭でした。")
+                return True
+
+            logger.debug(
+                "先頭に戻せませんでした（%d 回目、現在 %.1f 秒）。", attempt, current
+            )
+
+        current = 0.0 if last is None else float(last.get("before", 0.0))
+        logger.warning(
+            "再生位置を先頭に戻せませんでした（現在 %s）。"
+            "冒頭が欠けた状態で記録される可能性があります。",
+            _format_seconds(current),
+        )
+        return False
 
     def try_play(self) -> bool:
         """再生を試みる。再生できたら True を返す。

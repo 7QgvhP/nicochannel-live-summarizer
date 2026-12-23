@@ -363,6 +363,8 @@ class Pipeline:
             should_continue=should_continue,
             # 過去の配信の取り込みは音声だけにする（映像は record でのみ扱う）
             with_video=False,
+            # 視聴履歴があると途中から再生されるため、先頭に戻してから録る
+            from_start=True,
         )
 
     def _record_session(
@@ -372,6 +374,7 @@ class Pipeline:
         tick_sec: float,
         should_continue: Callable[[SystemAudioRecorder], bool],
         with_video: bool = True,
+        from_start: bool = False,
     ) -> None:
         """録音（と、with_video なら録画）を実行し、終了後にファイルを整える。
 
@@ -380,6 +383,8 @@ class Pipeline:
 
         with_video は、画面録画を行うかどうか。配信の自動録画（watch）は
         映像も残すが、過去の配信の取り込み（capture）は音声だけにする。
+
+        from_start は、再生位置を先頭に戻すかどうか。取り込みでのみ使う。
         """
         cfg = self.config.recorder
         wav_path = entry.audio_path(".wav")
@@ -393,7 +398,7 @@ class Pipeline:
         logger.info("録音を開始しました → %s", wav_path.name)
 
         screen = self._start_screen_recorder(entry) if with_video else None
-        browser = self._start_stream_browser(page_url)
+        browser = self._start_stream_browser(page_url, from_start=from_start)
 
         if browser is None:
             logger.info(
@@ -538,10 +543,14 @@ class Pipeline:
             state["failures"] += 1
             logger.warning("復旧処理でエラーが発生しました（録音は継続します）: %s", exc)
 
-    def _start_stream_browser(self, page_url: str):
+    def _start_stream_browser(self, page_url: str, from_start: bool = False):
         """設定されていれば、専用ブラウザで配信ページを開いて再生を始める。
 
         起動や再生に失敗しても録音は続ける（手動で再生すれば記録できるため）。
+
+        from_start を True にすると、再生開始後に再生位置を先頭へ戻す。
+        サイトが視聴履歴から再生位置を復元するため、過去の配信の取り込みでは
+        これをしないと途中から始まり、冒頭が欠ける。生配信では使わない。
         """
         cfg = self.config.browser
         if not cfg.enabled:
@@ -557,6 +566,8 @@ class Pipeline:
             browser.page.wait_for_timeout(8000)
             if browser.try_play():
                 logger.info("配信ページの再生を開始しました: %s", page_url)
+                if from_start:
+                    browser.seek_to_start()
                 browser.enter_fullscreen()
             else:
                 logger.warning(
