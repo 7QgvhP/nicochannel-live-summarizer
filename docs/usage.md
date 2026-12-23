@@ -111,6 +111,8 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
    途中でやめたいときは Ctrl+C（GUI なら「停止」）を押す。そのときの1本はここまでが保存され、**残りの取り込みは行われない**。
 4. あとから `transcribe` / `summarize` を実行する（実行するコマンドは終了時に表示される）。
 
+同じ配信をもう一度取り込むと、前回の録音は上書きされず、`_2` を付けた別のフォルダに保存される。
+
 ### 今の画面を録画する
 ```powershell
 .\run.ps1 record -m 10                      # 10分間録画（archive\record_日時.mp4）

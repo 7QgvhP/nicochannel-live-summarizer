@@ -33,6 +33,14 @@ TRANSCRIPT_MD = "transcript.md"
 TRANSCRIPT_JSON = "transcript.json"
 SUMMARY_MD = "summary.md"
 
+# 同じ配信を録り直したときに作る、連番付きフォルダの上限。
+# これを超えるのは設定か運用の誤りとみなし、黙って増やし続けない。
+MAX_RETAKE_FOLDERS = 50
+
+
+class ArchiveError(RuntimeError):
+    """アーカイブの操作に関する回復不能なエラー。"""
+
 # Windows のファイル名に使えない文字
 _INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
@@ -47,6 +55,26 @@ def _link(target: str, label: str) -> str:
     切れてしまうため、リンク先は URL エンコードする（/ は残す）。
     """
     return f"[{label}]({quote(target, safe='/')})"
+
+
+def _is_empty_entry(entry: "ArchiveEntry") -> bool:
+    """録音も成果物もない、空のアーカイブかどうかを返す。
+
+    録音を始める前に終わったフォルダは、そのまま使い回してよい。
+    一方、録音・文字起こし・要約のどれかが残っているフォルダを使い回すと、
+    前回の結果を上書きしてしまう。
+    """
+    if entry.meta.get("finished_at"):
+        return False
+    if entry.meta.get("audio_deleted_at") or entry.meta.get("video_deleted_at"):
+        return False
+    if entry.find_audio() or entry.find_video():
+        return False
+    return not (
+        entry.transcript_md_path.exists()
+        or entry.transcript_json_path.exists()
+        or entry.summary_path.exists()
+    )
 
 
 def sanitize_for_filename(text: str, max_length: int = 60) -> str:
@@ -172,16 +200,39 @@ class ArchiveManager:
     ) -> ArchiveEntry:
         """新しい配信用のフォルダを作成する。
 
-        同じ配信を録り直した場合に備え、既存フォルダがあれば再利用する。
+        同じ配信を録り直した場合は、前回の録音を上書きしないよう
+        `_2`、`_3` … と連番を付けた別のフォルダを作る。
+        中身のない空のフォルダ（録音前に終わったもの）だけは再利用する。
         """
         stamp = started_at.astimezone(JST).strftime("%Y-%m-%d_%H%M")
-        name = f"{stamp}_{sanitize_for_filename(title)}_{content_code[:8]}"
-        directory = self.root / name
+        base_name = f"{stamp}_{sanitize_for_filename(title)}_{content_code[:8]}"
 
-        existing = ArchiveEntry.load(directory)
-        if existing is not None:
-            logger.info("既存のアーカイブフォルダを再利用します: %s", name)
-            return existing
+        name = base_name
+        for index in range(1, MAX_RETAKE_FOLDERS + 1):
+            if index > 1:
+                name = f"{base_name}_{index}"
+            directory = self.root / name
+
+            existing = ArchiveEntry.load(directory)
+            if existing is None:
+                if directory.exists() and any(directory.iterdir()):
+                    # meta.json はないが何か入っている。消さずに次の名前へ。
+                    continue
+                break
+
+            if _is_empty_entry(existing):
+                logger.info("中身のないアーカイブフォルダを再利用します: %s", name)
+                return existing
+        else:
+            raise ArchiveError(
+                f"同じ配信のフォルダが {MAX_RETAKE_FOLDERS} 個あります: {base_name}"
+            )
+
+        if name != base_name:
+            logger.info(
+                "同じ配信のフォルダがすでにあるため、別のフォルダに保存します: %s",
+                name,
+            )
 
         entry = ArchiveEntry(
             directory=directory,
