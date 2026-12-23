@@ -41,7 +41,7 @@ USER_PROMPT_TEMPLATE = """\
 以下は「{title}」という配信の、タイムスタンプ付き文字起こし全文です。
 配信日時: {date}
 配信の長さ: {duration}
-
+{vocabulary}
 これを読んで、次の構成の Markdown で要約してください。見出しの文言は変えないでください。
 
 ## 3行まとめ
@@ -90,6 +90,26 @@ BACKEND_CLI = "cli"
 # Claude Code を呼ぶときの待ち時間の上限（秒）。
 # 長時間の配信では出力も長くなるため、余裕をもたせる。
 CLI_TIMEOUT_SEC = 1800
+
+# 登録した単語をプロンプトに差し込むときの書式
+VOCABULARY_TEMPLATE = """
+この配信によく出てくる語の正しい表記は次のとおりです。
+音声認識が違う字に変換している場合は、この表記に直してください。
+ここにない語を、無理にこの一覧の語へ置き換えないでください。
+{words}
+"""
+
+
+def _vocabulary_block(words: list[str] | None) -> str:
+    """登録した単語を、プロンプトに差し込む文字列に変換する。
+
+    単語がなければ空文字を返し、プロンプトの見た目を変えない。
+    """
+    cleaned = [w.strip() for w in (words or []) if w and w.strip()]
+    if not cleaned:
+        return ""
+    listed = "\n".join(f"- {w}" for w in cleaned)
+    return VOCABULARY_TEMPLATE.format(words=listed)
 
 
 class SummarizerError(RuntimeError):
@@ -144,14 +164,26 @@ class BaseSummarizer:
         self.effort = effort
 
     def summarize(
-        self, title: str, date: str, duration: str, transcript: str
+        self,
+        title: str,
+        date: str,
+        duration: str,
+        transcript: str,
+        vocabulary: list[str] | None = None,
     ) -> SummaryResult:
-        """文字起こしから要約を生成する。"""
+        """文字起こしから要約を生成する。
+
+        vocabulary に単語を渡すと、正しい表記の一覧としてプロンプトに含める。
+        """
         if not transcript.strip():
             raise SummarizerError("文字起こしが空のため要約できません。")
 
         user_prompt = USER_PROMPT_TEMPLATE.format(
-            title=title, date=date, duration=duration, transcript=transcript
+            title=title,
+            date=date,
+            duration=duration,
+            transcript=transcript,
+            vocabulary=_vocabulary_block(vocabulary),
         )
         return self._generate(user_prompt)
 

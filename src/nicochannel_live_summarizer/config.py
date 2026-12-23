@@ -122,6 +122,28 @@ class SummarizerConfig:
 
 
 @dataclass
+class VocabularyConfig:
+    """あらかじめ登録しておく単語（固有名詞・専門用語）の設定。
+
+    文字起こしでは認識のヒント（hotwords）として、要約では正しい表記の
+    一覧として、同じリストを使う。
+    """
+
+    words: list[str] = field(default_factory=list)
+
+    def cleaned(self) -> list[str]:
+        """空文字と重複を除いた単語の一覧を返す（登録順は保つ）。"""
+        seen: set[str] = set()
+        result: list[str] = []
+        for word in self.words:
+            text = str(word).strip()
+            if text and text not in seen:
+                seen.add(text)
+                result.append(text)
+        return result
+
+
+@dataclass
 class ArchiveConfig:
     """アーカイブ保存先の設定。"""
 
@@ -148,6 +170,7 @@ class Config:
     power: PowerConfig
     transcriber: TranscriberConfig
     summarizer: SummarizerConfig
+    vocabulary: VocabularyConfig
     archive: ArchiveConfig
     retention: RetentionConfig
 
@@ -214,6 +237,9 @@ def load_config(config_path: Path | None = None) -> Config:
             effort=summarizer_raw.get("effort", "high"),
             # APIキーはコードにも設定ファイルにも書かず、環境変数からのみ取得する。
             api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
+        ),
+        vocabulary=VocabularyConfig(
+            words=list(raw.get("vocabulary", {}).get("words", []) or [])
         ),
         archive=ArchiveConfig(root=archive_root),
         retention=RetentionConfig(**raw.get("retention", {})),

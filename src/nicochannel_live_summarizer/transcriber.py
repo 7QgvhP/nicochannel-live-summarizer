@@ -17,6 +17,11 @@ from typing import Callable
 
 logger = logging.getLogger(__name__)
 
+# 文字起こしのヒントに使う単語数の上限。
+# faster-whisper は hotwords が長すぎると内部で黙って切り捨てるため、
+# それより手前で絞って、切り捨てたことを警告できるようにする。
+MAX_HOTWORDS = 30
+
 # pip で入れた NVIDIA ライブラリが置かれるサブディレクトリ
 _NVIDIA_DLL_SUBDIRS = (
     "cublas/bin",
@@ -113,6 +118,7 @@ class Transcriber:
         language: str = "ja",
         beam_size: int = 5,
         vad_filter: bool = True,
+        vocabulary: list[str] | None = None,
     ) -> None:
         self.model_size = model_size
         self.requested_device = device
@@ -120,6 +126,7 @@ class Transcriber:
         self.language = language or None
         self.beam_size = beam_size
         self.vad_filter = vad_filter
+        self.vocabulary = list(vocabulary or [])
 
         self._model = None
         self._actual_device = device
@@ -182,6 +189,27 @@ class Transcriber:
             self.requested_device = "cpu"
             return self._run(self._load_model(), audio_path, progress_callback)
 
+    def _hotwords(self) -> str | None:
+        """登録した単語を、認識のヒント（hotwords）の文字列に変換する。
+
+        faster-whisper は長すぎる hotwords を黙って切り捨てるため、
+        こちらで語数を絞り、切り捨てた場合は警告する。
+        """
+        words = self.vocabulary
+        if not words:
+            return None
+
+        used = words[:MAX_HOTWORDS]
+        if len(words) > MAX_HOTWORDS:
+            logger.warning(
+                "登録した単語が多いため、先頭の %d 語だけを文字起こしのヒントに使います"
+                "（%d 語が未使用）。",
+                MAX_HOTWORDS,
+                len(words) - MAX_HOTWORDS,
+            )
+        logger.info("登録した単語 %d 件を文字起こしのヒントに使います。", len(used))
+        return "、".join(used)
+
     def _run(
         self,
         model,
@@ -196,6 +224,8 @@ class Transcriber:
             vad_filter=self.vad_filter,
             # 同じ語の無限ループを抑制する
             condition_on_previous_text=False,
+            # 登録した単語を認識のヒントにする（未登録なら None で従来どおり）
+            hotwords=self._hotwords(),
         )
 
         segments: list[Segment] = []

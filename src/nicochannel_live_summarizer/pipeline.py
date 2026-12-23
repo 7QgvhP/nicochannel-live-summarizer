@@ -120,6 +120,7 @@ class Pipeline:
                 language=cfg.language,
                 beam_size=cfg.beam_size,
                 vad_filter=cfg.vad_filter,
+                vocabulary=self.config.vocabulary.cleaned(),
             )
         return self._transcriber
 
@@ -821,6 +822,7 @@ class Pipeline:
                 date=item.date_text,
                 duration=format_timestamp(result.duration),
                 transcript=build_timestamped_text(result),
+                vocabulary=self.config.vocabulary.cleaned(),
             )
         except SummarizerError as exc:
             logger.error("要約に失敗しました: %s", exc)
