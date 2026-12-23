@@ -125,9 +125,9 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ### 文字起こし・要約する
 ```powershell
 # まず文字起こしだけ実行して内容を確認する（課金なし）
-.\run.ps1 transcribe "archive\2026-08-17_1200_配信タイトル_smQy99EP"
+.\run.ps1 transcribe "archive\2026-08-17_配信タイトル"
 # 内容に問題がなければ要約する（課金あり）
-.\run.ps1 summarize  "archive\2026-08-17_1200_配信タイトル_smQy99EP"
+.\run.ps1 summarize  "archive\2026-08-17_配信タイトル"
 # 手持ちのファイルに対して
 .\run.ps1 transcribe "C:\path\to\動画.mp4"
 # 複数まとめて（フォルダとファイルを混ぜてもよい）

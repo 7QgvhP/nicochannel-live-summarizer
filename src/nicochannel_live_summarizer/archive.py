@@ -200,12 +200,16 @@ class ArchiveManager:
     ) -> ArchiveEntry:
         """新しい配信用のフォルダを作成する。
 
-        同じ配信を録り直した場合は、前回の録音を上書きしないよう
+        フォルダ名は「配信日_タイトル」。同じ配信を録り直した場合や、
+        同じ日に同じタイトルの配信があった場合は、前回の録音を上書きしないよう
         `_2`、`_3` … と連番を付けた別のフォルダを作る。
         中身のない空のフォルダ（録音前に終わったもの）だけは再利用する。
+
+        配信を一意に表す content_code はフォルダ名には入れない（長くなるため）。
+        meta.json に全文を残しているので、必要ならそちらを見る。
         """
-        stamp = started_at.astimezone(JST).strftime("%Y-%m-%d_%H%M")
-        base_name = f"{stamp}_{sanitize_for_filename(title)}_{content_code[:8]}"
+        stamp = started_at.astimezone(JST).strftime("%Y-%m-%d")
+        base_name = f"{stamp}_{sanitize_for_filename(title)}"
 
         name = base_name
         for index in range(1, MAX_RETAKE_FOLDERS + 1):
