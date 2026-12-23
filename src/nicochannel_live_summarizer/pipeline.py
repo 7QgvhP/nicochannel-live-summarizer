@@ -245,6 +245,15 @@ class Pipeline:
         )
         return entry
 
+    @property
+    def stop_requested(self) -> bool:
+        """中断（Ctrl+C / GUI の停止）を受け取ったかどうか。
+
+        録音は中断されても、ここまでの分を保存して正常に戻る。
+        複数件をまとめて処理する呼び出し元は、これを見て残りを取りやめる。
+        """
+        return self._stop_requested
+
     def capture(
         self,
         title: str,
@@ -428,7 +437,7 @@ class Pipeline:
         except KeyboardInterrupt:
             interrupted = True
             self._stop_requested = True
-            logger.warning("中断を検知しました。ここまでの録音を保存して処理を続けます。")
+            logger.warning("中断を検知しました。ここまでの録音を保存して終了します。")
         finally:
             if browser is not None:
                 browser.stop()

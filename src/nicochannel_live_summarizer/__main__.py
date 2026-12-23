@@ -363,6 +363,7 @@ def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
 
     pipeline = Pipeline(config)
     done, failed = [], []
+    stopped = False
     try:
         for position, target in enumerate(targets, start=1):
             if position > 1:
@@ -372,7 +373,8 @@ def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
                     time.sleep(gap_sec)
                 except KeyboardInterrupt:
                     print()
-                    logger.info("待機中に中断しました。")
+                    logger.info("待機中に中断しました。残りの取り込みは行いません。")
+                    stopped = True
                     break
 
             print()
@@ -398,24 +400,44 @@ def _run_captures(config: Config, targets: list[dict], gap_sec: float) -> int:
                 )
             except KeyboardInterrupt:
                 print()
-                logger.info("取り込みを中断しました。")
+                logger.info("取り込みを中断しました。残りの取り込みは行いません。")
+                stopped = True
                 break
             except Exception as exc:  # noqa: BLE001 - 1本失敗しても残りを続ける
                 failed.append(target["title"])
                 logger.error("取り込みに失敗しました（%s）: %s", target["title"], exc)
+                if pipeline.stop_requested:
+                    logger.info("中断されたため、残りの取り込みは行いません。")
+                    stopped = True
+                    break
                 continue
 
             done.append(entry)
             print()
             print(f"保存先: {entry.directory}")
+
+            # 録音は中断されても、ここまでの分を保存して正常に戻る。
+            # そのため、中断を受け取ったかどうかを見て残りを取りやめる。
+            if pipeline.stop_requested:
+                print()
+                logger.info("中断されたため、残りの取り込みは行いません。")
+                stopped = True
+                break
     finally:
         pipeline.close()
 
     print()
     if total > 1:
-        print(f"取り込み完了: 成功 {len(done)} 件 / 失敗 {len(failed)} 件 / 予定 {total} 件")
+        skipped = total - len(done) - len(failed)
+        summary = f"取り込み完了: 成功 {len(done)} 件 / 失敗 {len(failed)} 件"
+        if skipped > 0:
+            summary += f" / 未実施 {skipped} 件"
+        print(f"{summary} / 予定 {total} 件")
         for title in failed:
             print(f"  失敗: {title}")
+        if stopped and skipped > 0:
+            for target in targets[len(done) + len(failed):]:
+                print(f"  未実施: {target['title']}")
     if done:
         print()
         print("文字起こしと要約は別のコマンドで実行します:")
