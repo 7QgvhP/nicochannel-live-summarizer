@@ -423,7 +423,9 @@ class Pipeline:
         )
 
         interrupted = False
-        silence_state = {"last_warned": 0.0}
+        # last_recovery と failures は _handle_silence / _recover_playback が使う。
+        # どれか欠けると、無音が続いたときに KeyError で録音ごと落ちる。
+        silence_state = {"last_warned": 0.0, "last_recovery": 0.0, "failures": 0}
         try:
             with display_guard:
                 while recorder.is_running:
@@ -431,7 +433,17 @@ class Pipeline:
                     if screen is not None:
                         # 画面録画が途中で落ちていれば警告する（初回のみ）
                         screen.check_alive()
-                    self._handle_silence(recorder, page_url, browser, silence_state)
+                    try:
+                        self._handle_silence(
+                            recorder, page_url, browser, silence_state
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        # 無音の監視は補助的な処理なので、ここでの失敗で
+                        # 録音を打ち切らない（打ち切ると配信を丸ごと失う）。
+                        logger.warning(
+                            "無音の監視でエラーが発生しました（録音は継続します）: %r",
+                            exc,
+                        )
                     if not should_continue(recorder):
                         break
         except KeyboardInterrupt:
