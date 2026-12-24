@@ -6,6 +6,11 @@
 > v1.19.1 以前の項目は、開発中に README へ記録していた履歴を移設したものであり、
 > 対応するコミットやタグは存在しない。
 
+## [1.26.1] - 2026-12-24
+
+- 要約の `cli` バックエンドが `ANTHROPIC_API_KEY or another auth source is set` というエラーで失敗する不具合を修正した。`.env` から読み込んだ API キーが `claude` にも渡っており、Claude Code が claude.ai のログインより API キーを優先していたため
+- `claude` に渡す環境変数から `ANTHROPIC_API_KEY` と `ANTHROPIC_AUTH_TOKEN` を取り除くようにした。有効なキーがある場合も、`cli` を選んでいるのに API の従量課金が発生するのを防げる
+
 ## [1.26.0] - 2026-12-24
 
 - 登録する単語の置き場所を `config.toml` の `[vocabulary] words` から、専用の `vocabulary.txt` に移した。よく書き換えるものなので、ほかの設定と分けて 1 行 1 語で追記できるようにした

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -299,6 +300,26 @@ class ApiSummarizer(BaseSummarizer):
             raise SummarizerError(f"Claude API に接続できませんでした: {exc}") from exc
 
 
+# Claude Code に渡さない認証用の環境変数。
+# これらが環境にあると claude.ai のログインより優先されるため、cli バックエンドでも
+# API キーで実行され（従量課金が発生し）、キーが無効なら起動自体に失敗する。
+# .env の ANTHROPIC_API_KEY は api バックエンドのために読み込んでいるので、
+# ここで取り除く。
+CLI_EXCLUDED_ENV_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+def _cli_env() -> dict[str, str]:
+    """Claude Code に渡す環境変数を組み立てる（認証用の変数を取り除く）。"""
+    env = dict(os.environ)
+    removed = [name for name in CLI_EXCLUDED_ENV_VARS if env.pop(name, None)]
+    if removed:
+        logger.debug(
+            "Claude Code には %s を渡しません（claude.ai のログインを使うため）。",
+            "、".join(removed),
+        )
+    return env
+
+
 class CliSummarizer(BaseSummarizer):
     """Claude Code (`claude -p`) を呼ぶ要約クライアント。
 
@@ -347,6 +368,7 @@ class CliSummarizer(BaseSummarizer):
                 input=user_prompt.encode("utf-8"),
                 capture_output=True,
                 timeout=self.timeout_sec,
+                env=_cli_env(),
             )
         except subprocess.TimeoutExpired as exc:
             raise SummarizerError(

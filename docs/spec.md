@@ -93,6 +93,7 @@
 - 手持ちのファイルは、ffmpeg が読めるものを扱える（確認済み: 音声 `mp3` / `m4a` / `wav` / `flac` / `opus`、動画 `mp4` / `mkv`）。動画は音声だけを処理する。
 - 要約の実行方法は `[summarizer] backend` で選ぶ。`api` は Claude API を呼び、`.env` の API キーが必要。`cli` は Claude Code（`claude -p`）を呼び、API キーは要らない（[ADR 0008](adr/0008-summarize-via-claude-code.md)）。
 - `api` で API キーが未設定の場合、要約は実行できない（録音・録画と文字起こしは使える）。
+- `cli` では、`claude` に渡す環境変数から `ANTHROPIC_API_KEY` と `ANTHROPIC_AUTH_TOKEN` を取り除く。残っていると API キーが claude.ai のログインより優先され、従量課金が発生する（無効なキーなら実行に失敗する）。
 
 ### 単語の登録（`vocabulary.txt`）
 - `config.toml` と同じフォルダの `vocabulary.txt` に、1行1語で書く。設定ファイルとは分けている。
