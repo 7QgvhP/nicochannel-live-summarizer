@@ -10,6 +10,12 @@
 /archive/
 /test_recording_*
 
+# 設定（購読チャンネル・録音デバイスなど。雛形は config.example.toml）
+/config.toml
+
+# 登録した単語（配信者名・視聴者の呼び名など。雛形は vocabulary.example.txt）
+/vocabulary.txt
+
 # ── 依存パッケージ・生成物 ──────────────────
 /.venv/
 __pycache__/

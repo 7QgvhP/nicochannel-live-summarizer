@@ -3,7 +3,7 @@
 
 [channel]
 # 監視対象チャンネルのURL。末尾のスラッシュは付けても付けなくても構いません。
-url = "https://nicochannel.jp/kumonoue_yumemi"
+url = "https://nicochannel.jp/<チャンネル名>"
 
 # チャンネル内部ID。空にしておくと URL から自動解決します（通常は空のままで可）。
 site_id = ""

@@ -2,7 +2,7 @@
 
 ニコニコチャンネルプラスの配信を、自動で録音・録画してアーカイブし、あとから文字起こし・要約できる個人用ツール。
 
-- バージョン: 1.26.1
+- バージョン: 1.27.0
 
 ## 概要
 
@@ -28,7 +28,7 @@ python -m venv .venv
 .\run.ps1 status
 ```
 
-監視するチャンネルは `config.toml` の `[channel] url` で設定する。詳しくは [docs/usage.md](docs/usage.md) を参照。
+監視するチャンネルは `config.toml` の `[channel] url` で設定する（`config.toml` は Git 管理外。`config.example.toml` をコピーして作る）。詳しくは [docs/usage.md](docs/usage.md) を参照。
 
 ## ドキュメント
 

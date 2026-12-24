@@ -6,6 +6,12 @@
 > v1.19.1 以前の項目は、開発中に README へ記録していた履歴を移設したものであり、
 > 対応するコミットやタグは存在しない。
 
+## [1.27.0] - 2026-12-24
+
+- `config.toml` と `vocabulary.txt` を Git 管理から外した。購読チャンネル、録音デバイス、配信者名など環境ごとの内容を含むため
+- 代わりに雛形の `config.example.toml` と `vocabulary.example.txt` を追加した。clone した直後は設定ファイルが存在しないので、雛形をコピーして作る
+- 手元の `config.toml`・`vocabulary.txt` はそのまま残る（追跡から外しただけで、ファイルは削除していない）
+
 ## [1.26.1] - 2026-12-24
 
 - 要約の `cli` バックエンドが `ANTHROPIC_API_KEY or another auth source is set` というエラーで失敗する不具合を修正した。`.env` から読み込んだ API キーが `claude` にも渡っており、Claude Code が claude.ai のログインより API キーを優先していたため

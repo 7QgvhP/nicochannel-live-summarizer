@@ -9,7 +9,7 @@
 - Python 3.11 以上 / Windows。PyAudioWPatch（WASAPI ループバック録音）、ffmpeg（画面録画・音声変換）、faster-whisper（文字起こし）、Playwright（専用ブラウザ）、anthropic（要約の `api` バックエンド）、Claude Code の `claude -p`（要約の `cli` バックエンド。既定）、tkinter（GUI）。
 - `src/nicochannel_live_summarizer/`: 本体（`__main__.py` CLI、`pipeline.py` 処理の流れ、`detector.py` 配信の検知、`recorder.py` 録音、`screen_recorder.py` 録画、`browser.py` 専用ブラウザ、`transcriber.py` 文字起こし、`summarizer.py` 要約、`archive.py` アーカイブ、`gui.py` GUI など）
 - `run.ps1`（コマンドの入口）、`gui.bat`・`gui_launcher.py`（GUI の起動）、`create-shortcut.ps1`（デスクトップのショートカット）
-- `config.toml`: 設定。`.env`: API キー（雛形は `.env.example`）
+- `config.toml`: 設定（雛形は `config.example.toml`）。`vocabulary.txt`: 登録した単語（雛形は `vocabulary.example.txt`）。`.env`: API キー（雛形は `.env.example`）
 - 詳細は [docs/architecture.md](docs/architecture.md)
 
 ## コマンド
@@ -46,5 +46,5 @@ GitHub Releases は作らない（配布物がないため、タグだけでリ�
 
 ## 注意事項
 - **非公開のリポジトリ。**
-- `/.env`（API キー）、`/.browser-profile/`（専用ブラウザのログインセッション、Cookie）、録音・録画したデータ（`archive/`）は Git 管理外。コミット、issue のコメント、ログに出さない。
+- `/.env`（API キー）、`/.browser-profile/`（専用ブラウザのログインセッション、Cookie）、録音・録画したデータ（`archive/`）、`/config.toml`（購読チャンネル・録音デバイス。雛形は `config.example.toml`）、`/vocabulary.txt`（登録した単語。雛形は `vocabulary.example.txt`）は Git 管理外。コミット、issue のコメント、ログに出さない。
 - 録音・録画は、実際に再生されている音声・画面をキャプチャする方式だけにする。配信の暗号化ストリームを直接取得・保存する実装は入れない（[docs/spec.md](docs/spec.md#利用の前提)）。

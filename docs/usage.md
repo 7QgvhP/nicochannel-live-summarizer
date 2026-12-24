@@ -36,9 +36,18 @@
    Copy-Item .env.example .env
    notepad .env
    ```
-6. `config.toml` の `[channel] url` に、監視するチャンネルの URL を書く。
+6. 設定ファイルを雛形から作り、`[channel] url` に監視するチャンネルの URL を書く。
+   `config.toml` は Git 管理外なので、clone した直後には存在しない。
+   ```powershell
+   Copy-Item config.example.toml config.toml
+   notepad config.toml
+   ```
+7. 単語を登録する場合は、雛形から作る（任意。あとからでよい）。
+   ```powershell
+   Copy-Item vocabulary.example.txt vocabulary.txt
+   ```
 
-やり直す場合は、`.venv` を削除してから 2 を実行する。`.venv` を消しても、アーカイブ（`archive`）と設定（`config.toml`、`.env`）は残る。
+やり直す場合は、`.venv` を削除してから 2 を実行する。`.venv` を消しても、アーカイブ（`archive`）と設定（`config.toml`、`vocabulary.txt`、`.env`）は残る。
 
 ## 基本的な使い方
 

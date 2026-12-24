@@ -2,6 +2,8 @@
 
 秘密情報の実際の値は書かない。雛形は `.env.example` を参照する。`config.toml` を変えたら、ツールを再起動する。
 
+`config.toml` と `vocabulary.txt` は、購読チャンネルや録音デバイス、配信者名など環境ごとの内容を含むため **Git 管理外**。clone した直後には存在しないので、雛形（`config.example.toml`、`vocabulary.example.txt`）をコピーして作る。
+
 ## 環境変数
 
 `.env` に書く。
