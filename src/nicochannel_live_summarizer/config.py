@@ -1,8 +1,10 @@
-"""設定ファイル（config.toml）と環境変数（.env）の読み込み。"""
+"""設定ファイル（config.toml・vocabulary.txt）と環境変数（.env）の読み込み。"""
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +14,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.toml"
 DEFAULT_ENV_PATH = PROJECT_ROOT / ".env"
+
+# 登録する単語の一覧を置くファイル名（config.toml と同じフォルダに置く）
+VOCABULARY_FILENAME = "vocabulary.txt"
+DEFAULT_VOCABULARY_PATH = PROJECT_ROOT / VOCABULARY_FILENAME
+
+logger = logging.getLogger(__name__)
+
+# vocabulary.txt の行末注釈（空白のあとに続く # 以降）を落とすための正規表現
+_VOCABULARY_COMMENT = re.compile(r"\s#")
 
 
 @dataclass
@@ -127,9 +138,13 @@ class VocabularyConfig:
 
     文字起こしでは認識のヒント（hotwords）として、要約では正しい表記の
     一覧として、同じリストを使う。
+
+    単語は config.toml ではなく vocabulary.txt に書く。よく書き換えるものなので、
+    ほかの設定と混ぜず、1行1語で追記できるようにしている。
     """
 
     words: list[str] = field(default_factory=list)
+    path: Path | None = None
 
     def cleaned(self) -> list[str]:
         """空文字と重複を除いた単語の一覧を返す（登録順は保つ）。"""
@@ -193,8 +208,31 @@ def _load_env_file(env_path: Path) -> None:
             os.environ[key] = value
 
 
+def load_vocabulary(path: Path) -> list[str]:
+    """登録された単語の一覧をファイルから読み込む。
+
+    1行に1語。行頭が # の行はコメント、空行は読み飛ばす。
+    空白のあとに続く # から行末までも、注釈として読み飛ばす。
+    語の途中の # は残すので、`C#` のような語もそのまま書ける。
+    ファイルがなければ空の一覧を返す（単語を登録していないのと同じ扱い）。
+    """
+    if not path.is_file():
+        return []
+
+    words: list[str] = []
+    # BOM 付きで保存された場合に1語目が壊れないよう utf-8-sig で読む
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        # 「空白 + #」以降を注釈として落とす（`C#` を壊さないため、
+        # 空白を挟まない # は語の一部として残す）
+        text = _VOCABULARY_COMMENT.split(line, maxsplit=1)[0].strip()
+        if not text or text.startswith("#"):
+            continue
+        words.append(text)
+    return words
+
+
 def load_config(config_path: Path | None = None) -> Config:
-    """config.toml と .env を読み込み、Config を組み立てて返す。"""
+    """config.toml・vocabulary.txt・.env を読み込み、Config を組み立てて返す。"""
     path = config_path or DEFAULT_CONFIG_PATH
     if not path.is_file():
         raise FileNotFoundError(
@@ -218,6 +256,16 @@ def load_config(config_path: Path | None = None) -> Config:
 
     summarizer_raw = raw.get("summarizer", {})
 
+    vocabulary_path = path.parent / VOCABULARY_FILENAME
+    if raw.get("vocabulary"):
+        # v1.26.0 で vocabulary.txt に移した。古い config.toml が残っていても
+        # 黙って無視すると登録したつもりの単語が効かないため、警告する。
+        logger.warning(
+            "config.toml の [vocabulary] は使われなくなりました。"
+            "単語は %s に1行1語で書いてください。",
+            vocabulary_path,
+        )
+
     return Config(
         channel=ChannelConfig(
             url=channel_raw["url"],
@@ -239,7 +287,7 @@ def load_config(config_path: Path | None = None) -> Config:
             api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
         ),
         vocabulary=VocabularyConfig(
-            words=list(raw.get("vocabulary", {}).get("words", []) or [])
+            words=load_vocabulary(vocabulary_path), path=vocabulary_path
         ),
         archive=ArchiveConfig(root=archive_root),
         retention=RetentionConfig(**raw.get("retention", {})),

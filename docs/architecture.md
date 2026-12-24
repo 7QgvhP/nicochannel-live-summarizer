@@ -36,7 +36,7 @@ flowchart LR
 | `browser.py` | 専用ブラウザ（Playwright）で配信ページを開いて再生し、止まったら復旧する |
 | `summarizer.py` | 文字起こしを要約する。`ApiSummarizer`（Claude API）と `CliSummarizer`（`claude -p`）を `create_summarizer()` で切り替える。モデルごとの単価（`MODEL_PRICES`）を持つ |
 | `archive.py` | 配信ごとのフォルダの管理と、`INDEX.md` の生成 |
-| `config.py` | `config.toml` と `.env` の読み込み |
+| `config.py` | `config.toml`・`vocabulary.txt`・`.env` の読み込み |
 | `gui.py` | ボタン操作の画面（tkinter）。各コマンドを別プロセス（`python -m nicochannel_live_summarizer`）で実行する |
 | `run.ps1` | 仮想環境の Python で、`src` をインポートパスに通して実行する（出力は UTF-8） |
 | `gui.bat`、`gui_launcher.py`、`create-shortcut.ps1` | GUI の起動（`pythonw.exe`）と、デスクトップのショートカットの作成 |
